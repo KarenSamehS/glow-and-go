@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -19,7 +20,7 @@ import { City, DeliveryMethod } from '../generated/prisma/enums';
 // keep every total inside what the database can store.
 const MAX_PRICE_AED = '9999.99';
 const MAX_QUANTITY = 99;
-const MAX_ITEMS = 50;
+export const MAX_ITEMS = 50;
 
 /** A discounted price above the original one is a typing mistake. */
 function IsNotAboveOriginalPrice(): PropertyDecorator {
@@ -44,32 +45,44 @@ function IsNotAboveOriginalPrice(): PropertyDecorator {
 }
 
 export class QuoteItemDto {
-  /** SHEIN's price before any discount or coupon. */
+  /**
+   * SHEIN's price in AED for one piece, before any discount or coupon.
+   * @example '100'
+   */
   @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
   originalPriceAed: string;
 
-  /** The same as the original price when there is no discount. */
+  /**
+   * SHEIN's discounted price. The same as the original when there is no discount.
+   * @example '50'
+   */
   @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
   @IsNotAboveOriginalPrice()
   discountedPriceAed: string;
 
+  /** @example 1 */
   @IsInt()
   @Min(1)
   @Max(MAX_QUANTITY)
   quantity: number;
 }
 
-export class CreateQuoteDto {
+/** Where and how an order is delivered, for estimates and orders alike. */
+export class DeliveryDto {
+  @ApiProperty({ enum: City, enumName: 'City' })
+  @IsEnum(City)
+  city: City;
+
+  @ApiProperty({ enum: DeliveryMethod, enumName: 'DeliveryMethod' })
+  @IsEnum(DeliveryMethod)
+  deliveryMethod: DeliveryMethod;
+}
+
+export class CreateQuoteDto extends DeliveryDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_ITEMS)
   @ValidateNested({ each: true })
   @Type(() => QuoteItemDto)
   items: QuoteItemDto[];
-
-  @IsEnum(City)
-  city: City;
-
-  @IsEnum(DeliveryMethod)
-  deliveryMethod: DeliveryMethod;
 }

@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** price calculations (week 3). The API can estimate a price in EGP. It cannot take orders yet, and the site shows a placeholder page that checks the API is running.
+**Status:** placing and tracking orders (week 4). The API can estimate a price, take an order request and show its progress. There is no admin login yet, so prices cannot be confirmed, and the site shows a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -11,6 +11,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/`                     | The API: NestJS and TypeScript                         |
 | `api/prisma/`              | The database tables, migrations and starting data      |
 | `api/src/pricing/`         | Every price calculation, in one place                  |
+| `api/src/orders/`          | Placing and tracking orders                            |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
@@ -27,11 +28,12 @@ docker compose up
 
 The first start takes longer, because it downloads the images and packages.
 
-| Address                               | What you see                         |
-| ------------------------------------- | ------------------------------------ |
-| <http://localhost:5173>               | The site                             |
-| <http://localhost:3000/api/v1/health> | `{"status":"ok"}` from the API       |
-| <http://localhost:8080>               | Adminer, for looking at the database |
+| Address                               | What you see                                  |
+| ------------------------------------- | --------------------------------------------- |
+| <http://localhost:5173>               | The site                                      |
+| <http://localhost:3000/api/v1/health> | `{"status":"ok"}` from the API                |
+| <http://localhost:3000/api/docs>      | Every API endpoint, to read and try (Swagger) |
+| <http://localhost:8080>               | Adminer, for looking at the database          |
 
 The site should say "The API is connected." It may say "cannot be reached" while the API is still starting; refresh after a few seconds.
 
@@ -68,6 +70,18 @@ Nothing is saved. The estimate leaves out heavy surcharges, and for Cairo it sho
 | Different items      | 50           |
 
 The exchange rate is read and set at `/api/v1/admin/exchange-rates`. **That address refuses everyone until the admin login is built in week 5.** A new rate must be above 0 and no more than 100, to catch typing 165 for 16.5. Rates are only added, never edited, so an order keeps the rate it was priced at.
+
+## Orders
+
+To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, then **Try it out** and **Execute**. The example is filled in. Put the order number you get, and the same phone, into `POST /api/v1/orders/track`.
+
+- **Order numbers** are random, such as `GG-7K4M2Q`, without characters that look alike.
+- **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
+- **Links** must be https links on `shein.com` or its subdomains. **This list still needs checking against real links shared from the SHEIN app.** To change it, edit `api/src/orders/is-shein-link.ts`.
+- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address or exchange rate.
+- **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
+
+One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
 
 ## The database
 

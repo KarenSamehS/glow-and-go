@@ -6,7 +6,12 @@ import {
   type PricingSettings,
   SettingsService,
 } from '../settings/settings.service';
-import type { CreateQuoteDto } from './create-quote.dto';
+import type {
+  CreateQuoteDto,
+  DeliveryDto,
+  QuoteItemDto,
+} from './create-quote.dto';
+import type { QuoteDto } from './quote.dto';
 
 interface DeliveryOption {
   /** The heaviest order this fee covers, or null if weight does not matter. */
@@ -23,19 +28,19 @@ export class QuotesService {
   ) {}
 
   /**
-   * The first estimate a customer sees. Nothing is saved.
+   * Works out the first price of some items, for an estimate or a new order, so
+   * the price a customer sees is the price that is saved.
    *
    * It leaves out heavy surcharges, because Karen adds those by hand when
-   * confirming the price. It never returns the exchange rate: customers see
-   * EGP only.
+   * confirming the price.
    */
-  async estimate(quote: CreateQuoteDto) {
+  async priceItems(quoteItems: QuoteItemDto[]) {
     const [rate, settings] = await Promise.all([
       this.exchangeRates.getCurrent(),
       this.settings.getPricing(),
     ]);
 
-    const items = quote.items.map((item) => {
+    const items = quoteItems.map((item) => {
       const { unitPriceEgp } = this.pricing.itemPrice({
         originalPriceAed: new Decimal(item.originalPriceAed),
         discountedPriceAed: new Decimal(item.discountedPriceAed),
@@ -51,6 +56,17 @@ export class QuotesService {
     });
     const itemsTotalEgp = this.pricing.itemsTotal(
       items.map((item) => item.lineTotalEgp),
+    );
+    return { rate, settings, items, itemsTotalEgp };
+  }
+
+  /**
+   * The first estimate a customer sees. Nothing is saved, and it never returns
+   * the exchange rate: customers see EGP only.
+   */
+  async estimate(quote: CreateQuoteDto): Promise<QuoteDto> {
+    const { settings, items, itemsTotalEgp } = await this.priceItems(
+      quote.items,
     );
 
     return {
@@ -73,7 +89,7 @@ export class QuotesService {
 
 /** Cairo has two, because Karen judges the weight later. */
 function deliveryOptions(
-  { city, deliveryMethod }: CreateQuoteDto,
+  { city, deliveryMethod }: DeliveryDto,
   settings: PricingSettings,
 ): DeliveryOption[] {
   if (deliveryMethod === 'pickup') {

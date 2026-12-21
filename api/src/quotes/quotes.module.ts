@@ -9,5 +9,6 @@ import { QuotesService } from './quotes.service';
   imports: [ExchangeRatesModule, PricingModule, SettingsModule],
   controllers: [QuotesController],
   providers: [QuotesService],
+  exports: [QuotesService],
 })
 export class QuotesModule {}
