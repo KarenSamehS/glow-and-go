@@ -83,6 +83,10 @@ jobs:
         run: |
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5173/ | grep 'Glow'
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5173/api/v1/health | grep '"ok"'
+      - name: The API's documentation, with its descriptions and examples
+        run: |
+          curl -fsS http://localhost:3000/api/docs/ | grep 'swagger-ui'
+          curl -fsS http://localhost:3000/api/docs-json | jq -e '.components.schemas.CreateOrderDto.properties.contactPhone.example == "01012345678"'
       - name: The database with its starting data, and Adminer
         run: |
           docker compose exec -T postgres psql -h 127.0.0.1 -U glow -d glow_and_go -tAc "select 'seeded' from admin_users, exchange_rates, settings where key = 'deposit_percent'" | grep -x seeded

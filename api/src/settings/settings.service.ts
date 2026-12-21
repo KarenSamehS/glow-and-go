@@ -17,6 +17,17 @@ export type PricingSettings = Record<keyof typeof PRICING_KEYS, Decimal>;
 export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Where customers send their payments, or null if it is not set yet. It is
+   * never guessed, because money sent to a wrong address may be lost.
+   */
+  async getInstapayAddress(): Promise<string | null> {
+    const row = await this.prisma.setting.findUnique({
+      where: { key: 'instapay_address' },
+    });
+    return row?.value ?? null;
+  }
+
   /** Stops with an error if one is missing, so no price is ever a guess. */
   async getPricing(): Promise<PricingSettings> {
     const rows = await this.prisma.setting.findMany({
