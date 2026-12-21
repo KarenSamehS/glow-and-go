@@ -23,7 +23,13 @@ services:
   api:
     image: node:24-alpine
     working_dir: /app
-    command: sh -c "npm ci && npm run start:dev"
+    # The seed only adds what is missing, so it is safe on every start.
+    command: sh -c "npm ci && npx prisma migrate deploy && npm run db:seed && npm run start:dev"
+    environment:
+      DATABASE_URL: postgresql://glow:glow_local_only@postgres:5432/glow_and_go
+      # Throwaway login for this computer. Never reuse it for the live site.
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: glow_local_only
     ports:
       - '127.0.0.1:3000:3000'
     volumes:

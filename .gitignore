@@ -12,3 +12,6 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Built by "prisma generate"
+api/src/generated/
