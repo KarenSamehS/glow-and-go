@@ -1,20 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/configure-app';
+import { startTestApp } from './test-app';
 
 describe('Health (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    const module = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = module.createNestApplication();
-    configureApp(app);
-    await app.init();
+    // Nothing answers here: the health check must not need the database.
+    app = await startTestApp('postgresql://nobody@127.0.0.1:1/none');
   });
 
   afterAll(async () => {
