@@ -1,0 +1,313 @@
+// The Phase 1 tables from the approved database design.
+//
+// - Money is Decimal(12, 2), never floating point. Times are stored in UTC.
+// - Prisma cannot describe CHECK constraints, so those live only in the
+//   migration files. Look there for the limits on quantities and amounts.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  // Without this the client imports "./x.js", which Jest cannot find.
+  importFileExtension = ""
+  // Needed for the two "where" indexes on Payment.
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  admin
+
+  @@map("admin_role")
+}
+
+enum BatchStatus {
+  open
+  ordered
+  arrived
+  closed
+
+  @@map("batch_status")
+}
+
+enum OrderStatus {
+  requested
+  quoted
+  deposit_paid
+  ordered
+  arrived
+  out_for_delivery
+  ready_for_pickup
+  delivered
+  cancelled
+
+  @@map("order_status")
+}
+
+enum City {
+  alexandria
+  cairo
+
+  @@map("city")
+}
+
+enum DeliveryMethod {
+  courier
+  pickup
+
+  @@map("delivery_method")
+}
+
+enum ItemSource {
+  shein_link
+  /// Not used until the Phase 2 catalog.
+  catalog
+
+  @@map("item_source")
+}
+
+enum RemovedReason {
+  out_of_stock
+  wrong
+  damaged
+
+  @@map("removed_reason")
+}
+
+enum PaymentType {
+  deposit
+  balance
+
+  @@map("payment_type")
+}
+
+enum PaymentStatus {
+  pending
+  confirmed
+  rejected
+
+  @@map("payment_status")
+}
+
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  /// Always saved in lower case.
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         AdminRole @default(admin)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sessions           AdminSession[]
+  exchangeRates      ExchangeRate[]
+  reviewedPayments   Payment[]
+  paymentHistory     PaymentHistory[]
+  refunds            Refund[]
+  orderStatusHistory OrderStatusHistory[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id               Int       @id @default(autoincrement())
+  adminId          Int       @map("admin_id")
+  refreshTokenHash String    @map("refresh_token_hash")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@map("admin_sessions")
+}
+
+model Batch {
+  id        Int         @id @default(autoincrement())
+  name      String
+  orderDate DateTime    @map("order_date") @db.Date
+  status    BatchStatus @default(open)
+  notes     String?
+
+  orders Order[]
+
+  @@map("batches")
+}
+
+/// The newest row is the current rate. Rows are added, never edited, so every
+/// order keeps the rate it was priced at.
+model ExchangeRate {
+  id            Int      @id @default(autoincrement())
+  aedToEgp      Decimal  @map("aed_to_egp") @db.Decimal(10, 4)
+  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(3)
+  setById       Int      @map("set_by")
+
+  setBy  AdminUser @relation(fields: [setById], references: [id], onDelete: Restrict)
+  orders Order[]
+
+  @@map("exchange_rates")
+}
+
+/// The amount paid and the balance are calculated from payments and refunds.
+/// They are not stored, so they cannot drift from the real payments.
+model Order {
+  id                   Int            @id @default(autoincrement())
+  orderNumber          String         @unique @map("order_number")
+  status               OrderStatus    @default(requested)
+  contactName          String         @map("contact_name")
+  /// Always saved in one format, so 010... and +2010... match.
+  contactPhone         String         @map("contact_phone")
+  city                 City
+  /// Required for courier, empty for pickup.
+  address              String?
+  deliveryMethod       DeliveryMethod @map("delivery_method")
+  batchId              Int?           @map("batch_id")
+  exchangeRateId       Int            @map("exchange_rate_id")
+  discountLimitPercent Decimal        @map("discount_limit_percent") @db.Decimal(5, 2)
+  /// The first estimate the customer saw.
+  estimatedItemsEgp    Decimal        @map("estimated_items_egp") @db.Decimal(12, 2)
+
+  // Empty until the price is confirmed.
+  itemsTotalEgp  Decimal?  @map("items_total_egp") @db.Decimal(12, 2)
+  deliveryFeeEgp Decimal?  @map("delivery_fee_egp") @db.Decimal(12, 2)
+  totalEgp       Decimal?  @map("total_egp") @db.Decimal(12, 2)
+  depositEgp     Decimal?  @map("deposit_egp") @db.Decimal(12, 2)
+  quotedAt       DateTime? @map("quoted_at") @db.Timestamptz(3)
+  quoteExpiresAt DateTime? @map("quote_expires_at") @db.Timestamptz(3)
+
+  /// The 24 hours to report a wrong or damaged item start here.
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  batch         Batch?               @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  exchangeRate  ExchangeRate         @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+  payments      Payment[]
+  refunds       Refund[]
+  statusHistory OrderStatusHistory[]
+
+  @@index([status])
+  @@index([batchId])
+  @@index([contactPhone])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                 Int        @id @default(autoincrement())
+  orderId            Int        @map("order_id")
+  source             ItemSource
+  sheinUrl           String?    @map("shein_url")
+  size               String?
+  color              String?
+  quantity           Int
+  /// SHEIN's price before any discount or coupon.
+  originalPriceAed   Decimal    @map("original_price_aed") @db.Decimal(12, 2)
+  /// The same as the original price when there is no discount.
+  discountedPriceAed Decimal    @map("discounted_price_aed") @db.Decimal(12, 2)
+
+  // Empty until the price is confirmed.
+  chargedPriceAed Decimal? @map("charged_price_aed") @db.Decimal(12, 2)
+  unitPriceEgp    Decimal? @map("unit_price_egp") @db.Decimal(12, 2)
+  lineTotalEgp    Decimal? @map("line_total_egp") @db.Decimal(12, 2)
+
+  /// Per piece. 0 if the item is not heavy.
+  heavySurchargeEgp Decimal        @default(0) @map("heavy_surcharge_egp") @db.Decimal(12, 2)
+  removedQuantity   Int            @default(0) @map("removed_quantity")
+  removedReason     RemovedReason? @map("removed_reason")
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refunds Refund[]
+
+  @@map("order_items")
+}
+
+model Payment {
+  id                Int           @id @default(autoincrement())
+  orderId           Int           @map("order_id")
+  type              PaymentType
+  status            PaymentStatus @default(pending)
+  expectedEgp       Decimal       @map("expected_egp") @db.Decimal(12, 2)
+  confirmedEgp      Decimal?      @map("confirmed_egp") @db.Decimal(12, 2)
+  instapayReference String        @map("instapay_reference")
+  screenshotId      String        @map("screenshot_id")
+  rejectNote        String?       @map("reject_note")
+  submittedAt       DateTime      @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedById      Int?          @map("reviewed_by")
+  reviewedAt        DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+
+  order      Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  reviewedBy AdminUser?       @relation(fields: [reviewedById], references: [id], onDelete: Restrict)
+  history    PaymentHistory[]
+
+  /// The same transfer cannot count twice, but a rejected one can be sent again.
+  /// Written with <> because PostgreSQL rewrites IN (...), and Prisma would then
+  /// see a difference and make a new migration every time.
+  @@unique([instapayReference], map: "payments_active_reference_key", where: raw("status <> 'rejected'"))
+  /// One payment at a time can wait for review on an order.
+  @@unique([orderId], map: "payments_one_pending_per_order_key", where: raw("status = 'pending'"))
+  @@index([status])
+  @@index([orderId])
+  @@map("payments")
+}
+
+model PaymentHistory {
+  id          Int            @id @default(autoincrement())
+  paymentId   Int            @map("payment_id")
+  /// Empty when the payment is first sent.
+  fromStatus  PaymentStatus? @map("from_status")
+  toStatus    PaymentStatus  @map("to_status")
+  /// Empty when the customer made the change.
+  changedById Int?           @map("changed_by")
+  note        String?
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payment   Payment    @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  changedBy AdminUser? @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@map("payment_history")
+}
+
+/// Money sent back to a customer by InstaPay.
+model Refund {
+  id                Int      @id @default(autoincrement())
+  orderId           Int      @map("order_id")
+  orderItemId       Int?     @map("order_item_id")
+  amountEgp         Decimal  @map("amount_egp") @db.Decimal(12, 2)
+  reason            String
+  instapayReference String   @map("instapay_reference")
+  refundedById      Int      @map("refunded_by")
+  refundedAt        DateTime @default(now()) @map("refunded_at") @db.Timestamptz(3)
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem  OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  refundedBy AdminUser  @relation(fields: [refundedById], references: [id], onDelete: Restrict)
+
+  @@map("refunds")
+}
+
+model OrderStatusHistory {
+  id          Int          @id @default(autoincrement())
+  orderId     Int          @map("order_id")
+  /// Empty when the order is first created.
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  /// Empty when the customer or the app made the change.
+  changedById Int?         @map("changed_by")
+  note        String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  changedBy AdminUser? @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@map("order_status_history")
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}

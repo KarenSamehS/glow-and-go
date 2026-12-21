@@ -1,0 +1,228 @@
+import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
+import { createTestDatabase } from './test-database';
+
+/** The rules the database itself enforces, whatever the API does. */
+describe('Database rules (e2e)', () => {
+  let prisma: PrismaClient;
+  let adminId: number;
+  let rateId: number;
+
+  beforeAll(async () => {
+    ({ prisma } = await createTestDatabase('rules'));
+    const admin = await prisma.adminUser.create({
+      data: { email: `${randomUUID()}@example.com`, passwordHash: 'unused' },
+    });
+    adminId = admin.id;
+    const rate = await prisma.exchangeRate.create({
+      data: { aedToEgp: '16.5', setById: adminId },
+    });
+    rateId = rate.id;
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  function createOrder(data: Partial<Prisma.OrderUncheckedCreateInput> = {}) {
+    return prisma.order.create({
+      data: {
+        orderNumber: randomUUID(),
+        contactName: 'Test Customer',
+        contactPhone: '+201000000000',
+        city: 'alexandria',
+        address: '1 Test Street',
+        deliveryMethod: 'courier',
+        exchangeRateId: rateId,
+        discountLimitPercent: '20',
+        estimatedItemsEgp: '1320',
+        ...data,
+      },
+    });
+  }
+
+  async function createItem(
+    data: Partial<Prisma.OrderItemUncheckedCreateInput> = {},
+  ) {
+    const order = await createOrder();
+    return prisma.orderItem.create({
+      data: {
+        orderId: order.id,
+        source: 'shein_link',
+        quantity: 2,
+        originalPriceAed: '100',
+        discountedPriceAed: '50',
+        ...data,
+      },
+    });
+  }
+
+  function createPayment(
+    orderId: number,
+    data: Partial<Prisma.PaymentUncheckedCreateInput> = {},
+  ) {
+    return prisma.payment.create({
+      data: {
+        orderId,
+        type: 'deposit',
+        expectedEgp: '396',
+        instapayReference: randomUUID(),
+        screenshotId: 'test-screenshot',
+        ...data,
+      },
+    });
+  }
+
+  describe('InstaPay references', () => {
+    it.each(['pending', 'confirmed'] as const)(
+      'refuses a reference that is on a %s payment',
+      async (status) => {
+        const [first, second] = [await createOrder(), await createOrder()];
+        const { instapayReference } = await createPayment(first.id, { status });
+        await expect(
+          createPayment(second.id, { instapayReference }),
+        ).rejects.toMatchObject({ code: 'P2002' });
+      },
+    );
+
+    it('accepts a reference again after its payment was rejected', async () => {
+      const order = await createOrder();
+      const { instapayReference } = await createPayment(order.id, {
+        status: 'rejected',
+      });
+      const again = await createPayment(order.id, { instapayReference });
+      expect(again.status).toBe('pending');
+    });
+  });
+
+  describe('Pending payments', () => {
+    it('allows only one at a time on an order', async () => {
+      const order = await createOrder();
+      await createPayment(order.id);
+      await expect(createPayment(order.id)).rejects.toMatchObject({
+        code: 'P2002',
+      });
+    });
+
+    it('allows a new one once the last was reviewed', async () => {
+      const order = await createOrder();
+      await createPayment(order.id, { status: 'confirmed' });
+      await createPayment(order.id, { status: 'rejected' });
+      await expect(createPayment(order.id)).resolves.toBeDefined();
+    });
+  });
+
+  describe('Quantities, prices and amounts', () => {
+    it.each([
+      'estimatedItemsEgp',
+      'itemsTotalEgp',
+      'deliveryFeeEgp',
+      'totalEgp',
+      'depositEgp',
+      'discountLimitPercent',
+    ])('refuses a negative %s on an order', async (field) => {
+      await expect(createOrder({ [field]: '-0.01' })).rejects.toThrow(
+        /violates check constraint/,
+      );
+    });
+
+    it('refuses a discount limit above 100%', async () => {
+      await expect(
+        createOrder({ discountLimitPercent: '100.01' }),
+      ).rejects.toThrow(/orders_discount_limit_percent_check/);
+    });
+
+    it.each([
+      'originalPriceAed',
+      'discountedPriceAed',
+      'chargedPriceAed',
+      'unitPriceEgp',
+      'heavySurchargeEgp',
+      'lineTotalEgp',
+    ])('refuses a negative %s on an item', async (field) => {
+      await expect(createItem({ [field]: '-0.01' })).rejects.toThrow(
+        /violates check constraint/,
+      );
+    });
+
+    it('refuses an item with no quantity', async () => {
+      await expect(createItem({ quantity: 0 })).rejects.toThrow(
+        /order_items_quantity_check/,
+      );
+    });
+
+    it('lets every piece be removed, but no more', async () => {
+      const item = await createItem({
+        quantity: 2,
+        removedQuantity: 2,
+        removedReason: 'out_of_stock',
+      });
+      expect(item.removedQuantity).toBe(2);
+      for (const removedQuantity of [3, -1]) {
+        await expect(
+          createItem({ quantity: 2, removedQuantity }),
+        ).rejects.toThrow(/order_items_removed_quantity_check/);
+      }
+    });
+
+    it.each(['expectedEgp', 'confirmedEgp'])(
+      'refuses a negative %s on a payment',
+      async (field) => {
+        const order = await createOrder();
+        await expect(
+          createPayment(order.id, { [field]: '-0.01' }),
+        ).rejects.toThrow(/violates check constraint/);
+      },
+    );
+
+    it('refuses a refund or a rate of zero', async () => {
+      const order = await createOrder();
+      await expect(
+        prisma.refund.create({
+          data: {
+            orderId: order.id,
+            amountEgp: '0',
+            reason: 'Test',
+            instapayReference: 'test',
+            refundedById: adminId,
+          },
+        }),
+      ).rejects.toThrow(/refunds_amount_egp_check/);
+      await expect(
+        prisma.exchangeRate.create({
+          data: { aedToEgp: '0', setById: adminId },
+        }),
+      ).rejects.toThrow(/exchange_rates_aed_to_egp_check/);
+    });
+
+    it('keeps piasters exactly', async () => {
+      const order = await createOrder({ estimatedItemsEgp: '1234567890.19' });
+      const saved = await prisma.order.findUniqueOrThrow({
+        where: { id: order.id },
+      });
+      expect(saved.estimatedItemsEgp.toString()).toBe('1234567890.19');
+    });
+  });
+
+  describe('Orders', () => {
+    it('needs an address for courier, and none for pickup', async () => {
+      await expect(createOrder({ address: null })).rejects.toThrow(
+        /orders_address_check/,
+      );
+      await expect(createOrder({ deliveryMethod: 'pickup' })).rejects.toThrow(
+        /orders_address_check/,
+      );
+      await expect(
+        createOrder({ deliveryMethod: 'pickup', address: null }),
+      ).resolves.toBeDefined();
+    });
+
+    it('cannot be deleted while it has payments', async () => {
+      const order = await createOrder();
+      await createPayment(order.id);
+      await expect(
+        prisma.order.delete({ where: { id: order.id } }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+    });
+  });
+});
