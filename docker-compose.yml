@@ -1,0 +1,61 @@
+# For local work only. The live site gets its own Dockerfile in week 9.
+# Ports are open to this computer only (127.0.0.1), not to the network.
+name: glow-and-go
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      # Throwaway values for this computer. Never reuse them for the live site.
+      POSTGRES_USER: glow
+      POSTGRES_PASSWORD: glow_local_only
+      POSTGRES_DB: glow_and_go
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U glow -d glow_and_go']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run start:dev"
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - ./api:/app
+      # Keeps the container's packages apart from any installed on your computer.
+      - api_node_modules:/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      API_URL: http://api:3000
+    ports:
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - ./web:/app
+      - web_node_modules:/app/node_modules
+    depends_on:
+      - api
+
+  adminer:
+    image: adminer:5
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  api_node_modules:
+  web_node_modules:
