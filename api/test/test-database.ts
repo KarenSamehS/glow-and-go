@@ -17,7 +17,7 @@ function connect(url: string): PrismaClient {
  * earlier database of that name is deleted. Names always start with
  * "glow_and_go_test_", so this never touches the one you work with.
  */
-export async function createTestDatabase(name: 'rules' | 'seed') {
+export async function createTestDatabase(name: 'rules' | 'seed' | 'pricing') {
   const database = `glow_and_go_test_${name}`;
   const server = connect(new URL('/postgres', serverUrl).href);
   try {

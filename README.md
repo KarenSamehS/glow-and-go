@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** database (week 2). The tables exist and hold their starting data, but nothing in the API uses them yet. The site shows a placeholder page that checks the API is running.
+**Status:** price calculations (week 3). The API can estimate a price in EGP. It cannot take orders yet, and the site shows a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -10,6 +10,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | -------------------------- | ------------------------------------------------------ |
 | `api/`                     | The API: NestJS and TypeScript                         |
 | `api/prisma/`              | The database tables, migrations and starting data      |
+| `api/src/pricing/`         | Every price calculation, in one place                  |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
@@ -43,6 +44,30 @@ Changes to files in `api/src` and `web/src` reload by themselves. If they don't 
 | Stop                                          | `Ctrl+C`                 |
 | Remove the containers, but keep the data      | `docker compose down`    |
 | Remove the containers **and delete the data** | `docker compose down -v` |
+
+## Prices
+
+`PricingService` in `api/src/pricing/` does every price calculation, following the approved design. Money is always an exact decimal, never a floating-point number. In requests and answers it is text, such as `"1320.00"`.
+
+To get an estimate while the app is running:
+
+```sh
+curl http://localhost:3000/api/v1/quotes -H 'Content-Type: application/json' -d '{
+  "items": [{ "originalPriceAed": "100", "discountedPriceAed": "50", "quantity": 1 }],
+  "city": "cairo",
+  "deliveryMethod": "courier"
+}'
+```
+
+Nothing is saved. The estimate leaves out heavy surcharges, and for Cairo it shows both delivery fees, because those are decided when the price is confirmed.
+
+| Limit on an estimate | Value        |
+| -------------------- | ------------ |
+| Price of one piece   | 9,999.99 AED |
+| Pieces of one item   | 99           |
+| Different items      | 50           |
+
+The exchange rate is read and set at `/api/v1/admin/exchange-rates`. **That address refuses everyone until the admin login is built in week 5.** A new rate must be above 0 and no more than 100, to catch typing 165 for 16.5. Rates are only added, never edited, so an order keeps the rate it was priced at.
 
 ## The database
 
