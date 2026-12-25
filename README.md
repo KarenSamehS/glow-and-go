@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** week 7 of 10 done. Customers can open the site and place an order. Through the API, customers can also track the order, pay and choose delivery, and the owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next are the pages for tracking and paying, and the owner's dashboard.
+**Status:** the customer pages of week 8 of 10 are done. On the site, customers can place an order, track it, pay and choose delivery or pickup. Through the API, the owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next is the owner's dashboard.
 
 ## What is in here
 
@@ -19,6 +19,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/src/settings/`        | The settings the owner can change                      |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `web/src/order/`           | The order form                                         |
+| `web/src/track/`           | Tracking an order, paying and choosing delivery        |
 | `web/src/index.css`        | The brand colors and fonts, for Tailwind               |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
@@ -77,13 +78,21 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Sending twice** makes one order. Each order needs an `Idempotency-Key` header, a random UUID that the page makes when the form opens and sends again if it repeats the request. The page keeps the key and what was typed until the order is placed or the tab is closed, so a reload loses nothing. The same key returns the first order; the same key with different contents is refused with `422`. To place a second order in Swagger, change the key.
 - **Order numbers** are random, such as `GG-7K4M2Q`, without characters that look alike.
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
-- **Links** must be https links on `shein.com` or its subdomains. **This list still needs checking against real links shared from the SHEIN app.** To change it, edit `api/src/orders/is-shein-link.ts`.
-- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price.
+- **Links** must be https links on `shein.com` or its subdomains. A link from the SHEIN app's Share button (`onelink.shein.com/…?shc=…`) was checked and is accepted. To change the list, edit `api/src/orders/is-shein-link.ts`.
+- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with their confirmed prices, and any that were taken off.
 - **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
 
 One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
+
+### The tracking page
+
+`/track` asks for the order number and the phone, then opens `/track/order`. The browser keeps both with that page, not in its address, so a reload still works and the phone stays out of links, history and server logs.
+
+The page shows one next step at a time: wait for the price, pay the deposit, choose delivery or pickup, or pay the rest. It asks the API again whenever the customer comes back to it, such as from the InstaPay app. The API decides what is due; the page only shows it. Times are shown in Egypt's time zone.
+
+The page tells customers the rules on cancelling and refunds before they pay. **Those rules still need a lawyer's check before the site goes live.** To change the text, edit `web/src/track/PaymentCard.tsx`, and `web/src/track/NextStep.tsx` for the 24 hours to report a problem.
 
 ## Admin login
 
@@ -165,9 +174,9 @@ To try the whole flow while the app is running, use `.github/order-flow.sh`. It 
 
 ## Email alerts
 
-The owner gets an email when an order arrives and when a payment waits to be checked. They are off until `RESEND_API_KEY` and `ALERT_EMAIL_TO` are set (see `api/.env.example`). **They have not been tried with a real Resend account yet.**
+The owner gets an email when an order is placed, when a payment waits to be checked, and when a customer chooses delivery or pickup or changes that choice. They are off until `RESEND_API_KEY` and `ALERT_EMAIL_TO` are set (see `api/.env.example`). **They have not been tried with a real Resend account yet.**
 
-- **The queue is a table**, `email_alerts`. An alert is saved in the same step as its order or payment, so it cannot be lost if the server stops. The customer never waits for an email.
+- **The queue is a table**, `email_alerts`. An alert is saved in the same step as its order, payment or choice, so it cannot be lost if the server stops. The customer never waits for an email.
 - **If sending fails**, it tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then gives up. The order is still in the dashboard, and the reason is in `last_error`. A retry that comes due while the server is stopped or asleep happens when it next starts.
 - **No email is sent twice**, even with two servers: each try is claimed in the database, and Resend ignores a repeated key for 24 hours.
 - **No customer details** are in the emails, only the order number and amounts.

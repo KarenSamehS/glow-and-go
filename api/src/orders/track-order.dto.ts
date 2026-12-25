@@ -4,6 +4,7 @@ import {
   DeliveryMethod,
   OrderStatus,
   PaymentType,
+  RemovedReason,
 } from '../generated/prisma/enums';
 
 export class TrackOrderDto {
@@ -23,6 +24,26 @@ export class TimelineEntryDto {
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
   status: OrderStatus;
   at: Date;
+}
+
+export class TrackedItemDto {
+  sheinUrl: string | null;
+  size: string | null;
+  color: string | null;
+  /** How many were ordered. */
+  quantity: number;
+  /** How many of them were taken off the order. */
+  removedQuantity: number;
+
+  @ApiProperty({
+    enum: RemovedReason,
+    enumName: 'RemovedReason',
+    nullable: true,
+  })
+  removedReason: RemovedReason | null;
+
+  /** For the pieces still on the order. Null until the price is confirmed. */
+  lineTotalEgp: string | null;
 }
 
 export class ConfirmedPriceDto {
@@ -67,6 +88,8 @@ export class TrackedOrderDto {
 
   /** Every status the order has had, oldest first. */
   timeline: TimelineEntryDto[];
+
+  items: TrackedItemDto[];
 
   /** Null until the price is confirmed. There is no estimate before that. */
   price: ConfirmedPriceDto | null;

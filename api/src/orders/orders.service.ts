@@ -7,7 +7,7 @@ import {
 import { AlertsService } from '../alerts/alerts.service';
 import { Decimal, formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
-import { Prisma } from '../generated/prisma/client';
+import { type Order, Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -23,6 +23,11 @@ import { getPaymentDue } from './payment-due';
 import type { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
 
 const ORDER_NUMBER_ATTEMPTS = 5;
+
+type DeliveryFields = Pick<
+  Order,
+  'orderNumber' | 'deliveryMethod' | 'deliveryFeeEgp' | 'address'
+>;
 
 @Injectable()
 export class OrdersService {
@@ -173,12 +178,42 @@ export class OrdersService {
         deliveryMethod === 'pickup'
           ? { deliveryMethod }
           : { deliveryMethod, address };
-      await tx.order.update({
+      const saved = await tx.order.update({
         where: { id },
         data: changeDelivery(order, choice, alexandriaFeeEgp, this.pricing),
       });
+      const alert = this.deliveryAlert(order, saved);
+      if (alert) {
+        await tx.emailAlert.create({ data: { ...alert, orderId: id } });
+      }
     });
+    void this.alerts.wake();
     return this.track({ orderNumber, phone });
+  }
+
+  /** Nothing if the customer sent the same choice again. */
+  private deliveryAlert(
+    before: DeliveryFields,
+    { orderNumber, deliveryMethod, deliveryFeeEgp, address }: DeliveryFields,
+  ) {
+    if (deliveryMethod !== before.deliveryMethod) {
+      return deliveryMethod === 'pickup'
+        ? this.alerts.newAlert(
+            `Pickup chosen for ${orderNumber}`,
+            `The customer will pick up ${orderNumber}.\nMove it to ready for pickup when it is.`,
+          )
+        : this.alerts.newAlert(
+            `Delivery chosen for ${orderNumber}`,
+            `${orderNumber} will be delivered, for a fee of ${moneyOrNull(deliveryFeeEgp)} EGP.\nThe address is in the order.`,
+          );
+    }
+    if (address !== before.address) {
+      return this.alerts.newAlert(
+        `New delivery address for ${orderNumber}`,
+        `The customer changed the delivery address of ${orderNumber}.\nThe new one is in the order.`,
+      );
+    }
+    return undefined;
   }
 
   /** What a customer may see of an order: never the name, address or rate. */
@@ -203,6 +238,16 @@ export class OrdersService {
       timeline: order.statusHistory.map((entry) => ({
         status: entry.toStatus,
         at: entry.createdAt,
+      })),
+      // Field by field, so SHEIN's prices and the heavy marks stay out.
+      items: order.items.map((item) => ({
+        sheinUrl: item.sheinUrl,
+        size: item.size,
+        color: item.color,
+        quantity: item.quantity,
+        removedQuantity: item.removedQuantity,
+        removedReason: item.removedReason,
+        lineTotalEgp: moneyOrNull(item.lineTotalEgp),
       })),
       price: confirmedPrice(order),
       deliveryMethod: order.deliveryMethod,
