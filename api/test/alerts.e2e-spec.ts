@@ -142,6 +142,58 @@ describe('Email alerts (e2e)', () => {
     expect(sender.sent[0].text).toContain('deposit of 723.00 EGP');
   });
 
+  describe('when the customer chooses delivery or pickup', () => {
+    const arrived = () =>
+      orderMaker(prisma, () => rateId).priced({
+        status: 'arrived',
+        deliveryMethod: null,
+        address: null,
+        deliveryFeeEgp: null,
+        totalEgp: '2410',
+      });
+    const choose = (orderNumber: string, choice: object, server = app) =>
+      request(server.getHttpServer())
+        .post(`/api/v1/orders/${orderNumber}/delivery`)
+        .send({ phone: PHONE, ...choice });
+    const courier = { deliveryMethod: 'courier', address: '1 Private Street' };
+
+    it('tells Karen about each new choice, without the address', async () => {
+      const { orderNumber } = await arrived();
+      await choose(orderNumber, courier).expect(200);
+      await choose(orderNumber, courier).expect(200); // Nothing new.
+      await choose(orderNumber, {
+        ...courier,
+        address: '2 Private Street',
+      }).expect(200);
+      await choose(orderNumber, { deliveryMethod: 'pickup' }).expect(200);
+      await wake();
+      expect(sender.sent.map(({ subject }) => subject)).toEqual([
+        `Delivery chosen for ${orderNumber}`,
+        `New delivery address for ${orderNumber}`,
+        `Pickup chosen for ${orderNumber}`,
+      ]);
+      expect(sender.sent[0].text).toContain('70.00 EGP');
+      expect(JSON.stringify(sender.sent)).not.toMatch(/Private|1012345678/);
+    });
+
+    it('says nothing about a choice that is refused', async () => {
+      const { orderNumber } = await arrived();
+      await choose(orderNumber, { deliveryMethod: 'courier' }).expect(400);
+      expect(await prisma.emailAlert.count()).toBe(0);
+    });
+
+    it('takes the choice while email is not set up', async () => {
+      const { orderNumber } = await arrived();
+      const off = await start(null);
+      try {
+        await choose(orderNumber, courier, off).expect(200);
+        expect(await prisma.emailAlert.count()).toBe(0);
+      } finally {
+        await off.close();
+      }
+    });
+  });
+
   it('takes the order when email is down, and tries again later', async () => {
     sender.isDown = true;
     await placeOrder();

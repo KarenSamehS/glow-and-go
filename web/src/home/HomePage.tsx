@@ -3,7 +3,7 @@ import { usePublicSettings } from '../api/settings.ts';
 import logo from '../assets/logo.webp';
 import { formatDay } from '../common/format.ts';
 import { NumberDot } from '../layout/NumberDot.tsx';
-import { mainButton } from '../layout/styles.ts';
+import { mainButton, pinkButton } from '../layout/styles.ts';
 
 const WIDE = 'px-[max(1rem,5vw)]';
 
@@ -33,9 +33,14 @@ export function HomePage() {
               Send us the SHEIN items you love. We order them from the UAE site
               and bring them to you in Alexandria and Cairo.
             </p>
-            <Link to="/order" className={mainButton}>
-              Place order
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/order" className={mainButton}>
+                Place order
+              </Link>
+              <Link to="/track" className={pinkButton}>
+                Track order
+              </Link>
+            </div>
           </div>
           <img
             src={logo}

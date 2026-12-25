@@ -20,6 +20,7 @@ export async function findCustomerOrder(
       ? await prisma.order.findFirst({
           where: { orderNumber: number, contactPhone },
           include: {
+            items: { orderBy: { id: 'asc' } },
             payments: { orderBy: { id: 'asc' } },
             refunds: true,
             statusHistory: { orderBy: { id: 'asc' } },

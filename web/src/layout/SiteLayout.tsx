@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
+const navLink =
+  'inline-block py-2.5 font-semibold decoration-hotpink decoration-3 underline-offset-[6px] hover:underline aria-[current=page]:underline';
+
 /** The header around every customer page. */
 export function SiteLayout() {
   const { pathname } = useLocation();
@@ -21,13 +24,12 @@ export function SiteLayout() {
         <Link to="/" className="font-display text-[26px] leading-none">
           glow &amp; go
         </Link>
-        <nav aria-label="Site">
-          <NavLink
-            to="/order"
-            end
-            className="inline-block py-2.5 font-semibold decoration-hotpink decoration-3 underline-offset-[6px] hover:underline aria-[current=page]:underline"
-          >
+        <nav aria-label="Site" className="flex gap-x-6">
+          <NavLink to="/order" end className={navLink}>
             Place order
+          </NavLink>
+          <NavLink to="/track" className={navLink}>
+            Track order
           </NavLink>
         </nav>
       </header>

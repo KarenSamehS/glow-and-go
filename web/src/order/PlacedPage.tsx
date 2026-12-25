@@ -1,11 +1,12 @@
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
+import type { OrderLogin } from '../api/orders.ts';
 import { usePublicSettings } from '../api/settings.ts';
 import { NumberDot } from '../layout/NumberDot.tsx';
-import { card, page, pageTitle } from '../layout/styles.ts';
+import { card, mainButton, page, pageTitle } from '../layout/styles.ts';
 
 export function PlacedPage() {
   // Kept by the browser with this page, so a reload still shows the number.
-  const state = useLocation().state as { orderNumber?: string } | null;
+  const state = useLocation().state as OrderLogin | null;
   const settings = usePublicSettings();
   if (!state?.orderNumber) return <Navigate to="/order" replace />;
 
@@ -33,6 +34,11 @@ export function PlacedPage() {
             Take a screenshot to keep it. You need it with your mobile number to
             follow the order and pay.
           </p>
+          <div>
+            <Link to="/track/order" state={state} className={mainButton}>
+              See my order
+            </Link>
+          </div>
         </section>
         <section className={`${card} border-butter bg-butter`}>
           <h2 className="text-[21px] font-bold">What happens next</h2>
