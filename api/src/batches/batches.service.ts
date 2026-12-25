@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { assignBatch } from '../orders/assign-batch';
 import { lockOrders } from '../orders/lock-order';
+import { joinWaitingOrders } from '../orders/next-batch';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   BatchDto,
@@ -26,27 +27,35 @@ export class BatchesService {
     return batches.map(toDto);
   }
 
+  /** Paid orders without a batch join the new one, if it is the next one. */
   async create(batch: CreateBatchDto): Promise<BatchDto> {
-    return toDto(
-      await this.prisma.batch.create({
-        data: { ...batch, orderDate: new Date(batch.orderDate) },
-        include: WITH_COUNT,
-      }),
+    const { id } = await this.prisma.$transaction((tx) =>
+      joinWaitingOrders(tx, () =>
+        tx.batch.create({
+          data: { ...batch, orderDate: new Date(batch.orderDate) },
+        }),
+      ),
     );
+    return toDto(await this.get(id));
   }
 
   async update(id: number, change: ChangeBatchDto): Promise<BatchDto> {
     await this.get(id);
-    return toDto(
-      await this.prisma.batch.update({
-        where: { id },
-        data: {
-          ...change,
-          orderDate: change.orderDate && new Date(change.orderDate),
-        },
-        include: WITH_COUNT,
-      }),
-    );
+    await this.prisma.$transaction((tx) => {
+      const update = () =>
+        tx.batch.update({
+          where: { id },
+          data: {
+            ...change,
+            orderDate: change.orderDate && new Date(change.orderDate),
+          },
+        });
+      // Only these two can make it the next batch.
+      return change.status || change.orderDate
+        ? joinWaitingOrders(tx, update)
+        : update();
+    });
+    return toDto(await this.get(id));
   }
 
   async addOrders(id: number, orderIds: number[]): Promise<BatchDto> {

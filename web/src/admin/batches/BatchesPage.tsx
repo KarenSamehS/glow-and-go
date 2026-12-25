@@ -4,12 +4,14 @@ import { Link } from 'react-router';
 import { formatDay } from '../../common/format.ts';
 import { Field } from '../../layout/Field.tsx';
 import { card, cardTitle, mainButton, pageTitle } from '../../layout/styles.ts';
+import { orderList } from '../orders/orders-api.ts';
 import { Loaded } from '../parts/Loaded.tsx';
 import { Pill } from '../parts/Pill.tsx';
 import { Problem } from '../parts/Problem.tsx';
 import { useChange } from '../queries.ts';
 import { BATCH_STATUS } from './batch-words.ts';
 import { type Batch, batchList, createBatch } from './batches-api.ts';
+import { OrderName } from './OrderName.tsx';
 
 export function BatchesPage() {
   const batches = useQuery(batchList());
@@ -31,7 +33,10 @@ export function BatchesPage() {
             )
           }
         </Loaded>
-        <NewBatch />
+        <div className="order-first grid gap-4.5 lg:order-none">
+          <WaitingOrders />
+          <NewBatch />
+        </div>
       </div>
     </>
   );
@@ -55,6 +60,34 @@ function BatchRow({ batch }: { batch: Batch }) {
         <Pill look={look}>{label}</Pill>
       </Link>
     </li>
+  );
+}
+
+/** Paid orders join the next batch by themselves, unless there is none. */
+function WaitingOrders() {
+  const { data } = useQuery(orderList(new URLSearchParams({ need: 'batch' })));
+  if (!data || data.total === 0) return null;
+  return (
+    <section
+      aria-label="Waiting for a batch"
+      className={`${card} border-blush bg-blush`}
+    >
+      <h2 className={cardTitle}>Waiting for a batch</h2>
+      <p>
+        Make the next batch, and these paid orders join it by themselves. To
+        choose another batch, open the order.
+      </p>
+      <ul className="grid gap-2">
+        {data.orders.map((order) => (
+          <li key={order.id}>
+            <OrderName order={order} />
+          </li>
+        ))}
+      </ul>
+      {data.total > data.orders.length && (
+        <p>And {data.total - data.orders.length} more.</p>
+      )}
+    </section>
   );
 }
 

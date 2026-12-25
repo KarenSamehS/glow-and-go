@@ -105,7 +105,7 @@ Open <http://localhost:5173/admin> and log in with the account that `docker comp
 | -------- | -------------------------------------------------------------------------------------------------------- |
 | Orders   | Finds orders, enters a cart's items, confirms prices, moves orders along, sends refunds                  |
 | Payments | Compares each screenshot with InstaPay, then confirms or rejects it                                      |
-| Batches  | Puts items in SHEIN orders, types the rate, the AED paid and the weight charges, and sees the profit     |
+| Batches  | Types the rate, the AED paid, the weight charges and notes, and sees what each batch earned              |
 | Settings | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
 
 - **Prices:** typing another price marks the item as heavy, because the API takes typed prices only for heavy items. The API works out every total, so the page never disagrees with what is saved.
@@ -148,7 +148,7 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 
 1. **Enter the items,** only if the customer [sent a cart](#orders-sent-as-a-cart).
 2. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing.
-3. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
+3. **It joins a batch by itself** once its deposit is paid: the open batch with the nearest ordering day that has not passed. Without one it waits, and joins when the next batch is made (`POST /admin/batches`). `POST /admin/batches/:id/orders` moves orders to another open batch.
 4. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, description, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
 5. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
 6. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
@@ -191,22 +191,20 @@ The shopping list and the profit table give both links for each item. Where `she
 
 For the owner only. Customers never see any of it.
 
-**Profit = prices told to customers − (AED paid × that SHEIN order's rate) − weight charges.** `api/src/batches/batch-profit.ts` works it out each time it is read, so it is never saved and cannot go out of date.
+**Profit = prices told to customers − (AED paid × the batch's rate) − weight charges.** `api/src/batches/batch-profit.ts` works it out each time it is read, so it is never saved and cannot go out of date.
 
-| To do this, under `/admin/batches/:id`                      | Endpoint                                 |
-| ----------------------------------------------------------- | ---------------------------------------- |
-| See every item with its link and prices, and the profit     | `GET /profit`                            |
-| Add a SHEIN order, with its rate now or later               | `POST /shein-orders`                     |
-| Change its rate or name, or delete it once it is empty      | `PATCH`, `DELETE /shein-orders/:id`      |
-| Put items in it, type what was paid for them, or both       | `POST /shein-orders/:id/items`           |
-| Take an item out                                            | `DELETE /shein-orders/:id/items/:itemId` |
-| Add a weight charge. A batch can have many, and they add up | `POST /weight-charges`                   |
-| Correct or delete a weight charge                           | `PATCH`, `DELETE /weight-charges/:id`    |
+| To do this, under `/admin/batches/:id`                      | Endpoint                              |
+| ----------------------------------------------------------- | ------------------------------------- |
+| See every item with its link and prices, and the profit     | `GET /profit`                         |
+| Save the batch's rate, what was paid for its items, or both | `PATCH /costs`                        |
+| Add a weight charge. A batch can have many, and they add up | `POST /weight-charges`                |
+| Correct or delete a weight charge                           | `PATCH`, `DELETE /weight-charges/:id` |
 
 - **The paid price** is for all the pieces of an item together, not for one piece.
-- **The rate** is what 1 AED cost that day. It is separate from the exchange rate that customers are priced at.
-- **Not final:** `isFinal` stays false while an item is not in a SHEIN order, or a paid price or rate is missing. `missing` counts them. The app cannot know whether another weight charge is coming, so that does not hold it back.
-- **Only items whose deposit is paid** can go in a SHEIN order. An order cannot leave its batch while its items are in one.
+- **The rate** is what 1 AED cost, one for the whole batch. It is separate from the exchange rate that customers are priced at.
+- **The paid price in EGP** is worked out for each item and rounded to piasters. The total paid is those amounts added up, so the column always matches the profit.
+- **Not final:** `isFinal` stays false while a paid price or the rate is missing, and `missing` says which. The app cannot know whether another weight charge is coming, so that does not hold it back.
+- **Only items whose deposit is paid** can have a paid price. An order cannot leave its batch while its items have one.
 - **Out-of-stock and refunded pieces** do not count as sales. What was paid for them still counts as a cost, so if SHEIN gives the money back, lower the paid price.
 - **Delivery fees** are left out.
 

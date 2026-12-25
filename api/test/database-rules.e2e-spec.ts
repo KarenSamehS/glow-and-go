@@ -212,32 +212,24 @@ describe('Database rules (e2e)', () => {
   });
 
   describe('Batch costs', () => {
-    const createSheinOrder = async (aedToEgp?: string) => {
-      const batch = await prisma.batch.create({
-        data: { name: 'Test', orderDate: new Date() },
+    const createBatch = (aedToEgp?: string) =>
+      prisma.batch.create({
+        data: { name: 'Test', orderDate: new Date(), aedToEgp },
       });
-      return prisma.sheinOrder.create({
-        data: { batchId: batch.id, aedToEgp },
-      });
-    };
 
-    it('keeps a paid price only on an item in a SHEIN order', async () => {
-      const { id: sheinOrderId } = await createSheinOrder();
-      await expect(createItem({ paidAed: '5' })).rejects.toThrow(
-        /order_items_paid_aed_shein_order_check/,
+    it('refuses a paid price below zero', async () => {
+      await expect(createItem({ paidAed: '-0.01' })).rejects.toThrow(
+        /order_items_paid_aed_check/,
       );
-      await expect(
-        createItem({ sheinOrderId, paidAed: '-0.01' }),
-      ).rejects.toThrow(/order_items_paid_aed_check/);
-      const item = await createItem({ sheinOrderId, paidAed: '0' });
+      const item = await createItem({ paidAed: '0' });
       expect(item.paidAed?.toString()).toBe('0');
     });
 
     it('refuses a rate or a weight charge of zero', async () => {
-      await expect(createSheinOrder('0')).rejects.toThrow(
-        /shein_orders_aed_to_egp_check/,
+      await expect(createBatch('0')).rejects.toThrow(
+        /batches_aed_to_egp_check/,
       );
-      const { batchId } = await createSheinOrder();
+      const { id: batchId } = await createBatch();
       await expect(
         prisma.weightCharge.create({ data: { batchId, amountEgp: '0' } }),
       ).rejects.toThrow(/weight_charges_amount_egp_check/);

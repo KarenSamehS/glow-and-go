@@ -195,6 +195,28 @@ describe('Moving an order along', () => {
     expect(changes[0].body).toEqual({ batchId: 3 });
   });
 
+  it('moves an order to another open batch', async () => {
+    const { changes } = open(
+      pricedOrder({
+        status: 'deposit_paid',
+        batch: { id: 3, name: 'January' },
+      }),
+      {
+        'GET /admin/batches': [
+          batch({ id: 3, name: 'January' }),
+          batch({ id: 4, name: 'February' }),
+        ],
+        'PATCH /admin/orders/1': {},
+      },
+    );
+    await userEvent.click(await button('Move to another batch'));
+    const choice = await screen.findByLabelText('Batch');
+    expect(choice).not.toHaveTextContent('January');
+    await userEvent.click(await button('Move it'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ batchId: 4 });
+  });
+
   it('sets the Cairo fee by weight before marking it arrived', async () => {
     const { changes } = open(
       pricedOrder({
