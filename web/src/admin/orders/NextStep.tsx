@@ -1,0 +1,349 @@
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import { Link } from 'react-router';
+import type { OrderStatus } from '../../api/orders.ts';
+import { formatEgp, formatTime } from '../../common/format.ts';
+import {
+  card,
+  cardTitle,
+  lineButton,
+  mainButton,
+} from '../../layout/styles.ts';
+import { type Batch, batchList } from '../batches/batches-api.ts';
+import { ConfirmButton } from '../parts/ConfirmButton.tsx';
+import { Loaded } from '../parts/Loaded.tsx';
+import { Problem } from '../parts/Problem.tsx';
+import { SelectField } from '../parts/SelectField.tsx';
+import { useChange } from '../queries.ts';
+import { ArrivalForm } from './ArrivalForm.tsx';
+import { CartItemsForm } from './CartItemsForm.tsx';
+import { needsCartItems } from './order-words.ts';
+import { type AdminOrder, changeOrder, changeStatus } from './orders-api.ts';
+import { PriceForm } from './PriceForm.tsx';
+import { RefundForm } from './RefundForm.tsx';
+
+/** What the order waits for now, with the button that does it. */
+export function NextStep({ order }: { order: AdminOrder }) {
+  const [editing, setEditing] = useState<'price' | 'cart' | null>(null);
+  const stopEditing = () => setEditing(null);
+
+  // Once the customer sends money, the items and prices are settled.
+  const canChangePrice =
+    (order.status === 'requested' || order.status === 'quoted') &&
+    order.payments.every(({ status }) => status === 'rejected');
+
+  if (canChangePrice && (needsCartItems(order) || editing === 'cart')) {
+    return (
+      <>
+        <CartItemsForm
+          order={order}
+          onDone={stopEditing}
+          onCancel={editing === 'cart' ? stopEditing : undefined}
+        />
+        <CancelOrder order={order} />
+      </>
+    );
+  }
+  const changeCart = canChangePrice && order.cartUrl !== null && (
+    <button
+      type="button"
+      className={lineButton}
+      onClick={() => setEditing('cart')}
+    >
+      Change the cart items
+    </button>
+  );
+  if (
+    canChangePrice &&
+    (order.status === 'requested' || order.quoteExpired || editing === 'price')
+  ) {
+    return (
+      <>
+        <PriceForm
+          order={order}
+          onDone={stopEditing}
+          onCancel={editing === 'price' ? stopEditing : undefined}
+        />
+        {changeCart && <div>{changeCart}</div>}
+        <CancelOrder order={order} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Waiting order={order}>
+        {canChangePrice && (
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={lineButton}
+              onClick={() => setEditing('price')}
+            >
+              Change the price
+            </button>
+            {changeCart}
+          </div>
+        )}
+      </Waiting>
+      {canChangePrice && <CancelOrder order={order} />}
+    </>
+  );
+}
+
+function Step({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <section aria-label="Next step" className={`${card} border-blush bg-blush`}>
+      <h2 className={cardTitle}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Waiting({
+  order,
+  children,
+}: {
+  order: AdminOrder;
+  children: ReactNode;
+}) {
+  const { balanceEgp, price, status } = order;
+  const balance = Number(balanceEgp ?? 0);
+
+  if (order.paymentInReview) {
+    return (
+      <Step title="A payment waits to be checked">
+        <div>
+          <Link to="/admin/payments" className={mainButton}>
+            Check the payment
+          </Link>
+        </div>
+      </Step>
+    );
+  }
+  if (balance < 0) return <RefundForm order={order} owedEgp={-balance} />;
+  const isAllOutOfStock = order.items.every(
+    (item) =>
+      item.removedQuantity === item.quantity &&
+      item.removedReason === 'out_of_stock',
+  );
+  if (isAllOutOfStock && ['deposit_paid', 'ordered'].includes(status)) {
+    return (
+      <Step title="Every item is out of stock">
+        <p>Nothing is left to send, so you can close this order.</p>
+        <Move order={order} to="cancelled" label="Cancel the order" />
+      </Step>
+    );
+  }
+
+  switch (status) {
+    case 'requested':
+    case 'quoted':
+      return (
+        <Step title="Waiting for the deposit">
+          {price && (
+            <p>
+              {order.contactName} has a{' '}
+              {formatEgp(Number(price.depositEgp) - Number(order.paidEgp))}{' '}
+              deposit to pay
+              {Number(order.paidEgp) === 0 &&
+                ` by ${formatTime(price.expiresAt)}`}
+              . You get it to check once it is sent.
+            </p>
+          )}
+          {children}
+        </Step>
+      );
+    case 'deposit_paid':
+      return order.batch === null ? (
+        <ChooseBatch order={order} />
+      ) : (
+        <Step title="Order it from SHEIN">
+          <p>
+            It is in {order.batch.name}. Once you have bought every item, mark
+            it here or in the batch.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Move order={order} to="ordered" label="Mark ordered from SHEIN" />
+            <Link
+              to={`/admin/batches/${order.batch.id}`}
+              className={lineButton}
+            >
+              Open the batch
+            </Link>
+          </div>
+        </Step>
+      );
+    case 'ordered':
+      return (
+        <Step title="On its way to Egypt">
+          <ArrivalForm order={order} />
+        </Step>
+      );
+    case 'arrived':
+      return <Arrived order={order} />;
+    case 'out_for_delivery':
+    case 'ready_for_pickup':
+      return balance > 0 ? (
+        <Step title="Waiting for the rest of the money">
+          <p>
+            {order.contactName} pays the remaining {formatEgp(balance)} now.
+            Once you confirm the payment, you can mark the order delivered.
+          </p>
+        </Step>
+      ) : (
+        <Step title="Fully paid">
+          <p>Mark it delivered once {order.contactName} has it.</p>
+          <Move order={order} to="delivered" label="Mark delivered" />
+        </Step>
+      );
+    case 'delivered':
+      return (
+        <Step title="Delivered">
+          <p>
+            Nothing left to do. If something arrived wrong or damaged, take it
+            off the order below.
+          </p>
+        </Step>
+      );
+    case 'cancelled':
+      return <Step title="This order is cancelled" />;
+  }
+}
+
+function Arrived({ order }: { order: AdminOrder }) {
+  if (order.deliveryMethod === null) {
+    const needsFee = order.city === 'cairo' && order.courierFeeEgp === null;
+    return (
+      <Step
+        title={
+          needsFee ? 'Set the delivery fee' : 'Waiting for delivery or pickup'
+        }
+      >
+        {needsFee ? (
+          <ArrivalForm order={order} />
+        ) : (
+          <p>
+            {order.contactName} chooses on the Track order page. If they told
+            you by message, choose it for them under Change details.
+          </p>
+        )}
+      </Step>
+    );
+  }
+  return order.deliveryMethod === 'pickup' ? (
+    <Step title="Chose pickup">
+      <Move order={order} to="ready_for_pickup" label="Mark ready for pickup" />
+    </Step>
+  ) : (
+    <Step title="Chose delivery">
+      <p className="wrap-anywhere">Send it to {order.address}.</p>
+      <Move order={order} to="out_for_delivery" label="Mark out for delivery" />
+    </Step>
+  );
+}
+
+function Move({
+  order,
+  to,
+  label,
+}: {
+  order: AdminOrder;
+  to: OrderStatus;
+  label: string;
+}) {
+  const moving = useChange(() => changeStatus(order.id, to));
+  return (
+    <>
+      <div>
+        <button
+          type="button"
+          className={mainButton}
+          disabled={moving.isPending}
+          onClick={() => moving.mutate()}
+        >
+          {label}
+        </button>
+      </div>
+      <Problem error={moving.error} />
+    </>
+  );
+}
+
+function ChooseBatch({ order }: { order: AdminOrder }) {
+  const batches = useQuery(batchList());
+  return (
+    <Step title="Put it in a batch">
+      <Loaded query={batches}>
+        {(batches) => (
+          <BatchForm
+            order={order}
+            open={batches.filter(({ status }) => status === 'open')}
+          />
+        )}
+      </Loaded>
+    </Step>
+  );
+}
+
+function BatchForm({ order, open }: { order: AdminOrder; open: Batch[] }) {
+  const adding = useChange((batchId: number) =>
+    changeOrder(order.id, { batchId }),
+  );
+  if (open.length === 0) {
+    return (
+      <>
+        <p>There is no open batch. Make one first.</p>
+        <div>
+          <Link to="/admin/batches" className={mainButton}>
+            Open batches
+          </Link>
+        </div>
+      </>
+    );
+  }
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const typed = new FormData(event.currentTarget);
+        adding.mutate(Number(typed.get('batch')));
+      }}
+    >
+      <SelectField
+        label="Batch"
+        name="batch"
+        options={open.map(({ id, name }) => ({
+          value: String(id),
+          label: name,
+        }))}
+      />
+      <div>
+        <button
+          type="submit"
+          className={mainButton}
+          disabled={adding.isPending}
+        >
+          Add to batch
+        </button>
+      </div>
+      <Problem error={adding.error} />
+    </form>
+  );
+}
+
+function CancelOrder({ order }: { order: AdminOrder }) {
+  const cancelling = useChange(() => changeStatus(order.id, 'cancelled'));
+  return (
+    <div>
+      <ConfirmButton
+        label="Cancel this order"
+        question="Cancel this order? It cannot be opened again."
+        confirm="Yes, cancel it"
+        disabled={cancelling.isPending}
+        onConfirm={() => cancelling.mutate()}
+      />
+      <Problem error={cancelling.error} />
+    </div>
+  );
+}

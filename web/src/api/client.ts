@@ -4,10 +4,13 @@ const TIMEOUT_MS = 90_000;
 /** The API answered, but not with success. */
 export class ApiError extends Error {
   readonly status: number;
+  /** Why, in a sentence that can be shown, if the API gave one. */
+  readonly reason: string | null;
 
-  constructor(status: number) {
+  constructor(status: number, reason: string | null = null) {
     super(`The API answered ${status}.`);
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -21,8 +24,21 @@ export async function callApi<T>(
     ...init,
     signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    throw new ApiError(response.status, await readReason(response));
+  }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Lists of messages are about single fields, in the API's own words. */
+async function readReason(response: Response): Promise<string | null> {
+  try {
+    const { message } = (await response.json()) as { message?: unknown };
+    return typeof message === 'string' ? message : null;
+  } catch {
+    return null;
+  }
 }
 
 export function postJson<T>(

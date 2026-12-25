@@ -1,3 +1,4 @@
+import { cleanNumber } from '../common/clean-number.ts';
 import type { City, OrderRequest } from '../api/orders.ts';
 
 export const MAX_ITEMS = 50;
@@ -46,14 +47,6 @@ export function emptyOrder(): OrderValues {
     phone: '',
     city: '',
   };
-}
-
-/** Arabic keyboards type ٤٩٫٩٠ and some people type 49,90. Both mean 49.90. */
-function cleanNumber(typed: string): string {
-  return typed
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[٫,]/g, '.')
-    .trim();
 }
 
 /** The number to send to the API, or null if it would refuse it. */
