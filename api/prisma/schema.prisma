@@ -154,6 +154,11 @@ model ExchangeRate {
 model Order {
   id                   Int            @id @default(autoincrement())
   orderNumber          String         @unique @map("order_number")
+  /// The customer's page sends the same key if it repeats a request, so tapping
+  /// "Place order" twice makes one order. Empty if the order had no key.
+  idempotencyKey       String?        @unique @map("idempotency_key") @db.Uuid
+  /// A hash of that request, to notice a key used again for another order.
+  requestHash          String?        @map("request_hash")
   status               OrderStatus    @default(requested)
   contactName          String         @map("contact_name")
   /// Always saved in one format, so 010... and +2010... match.

@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import {
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { formatMoney, moneyOrNull } from '../common/money';
 import { normalisePhone } from '../common/phone';
 import { Prisma } from '../generated/prisma/client';
@@ -25,12 +30,25 @@ export class OrdersService {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Saves a request. Karen confirms its real price later. */
-  async create(order: CreateOrderDto): Promise<CreatedOrderDto> {
+  /**
+   * Saves a request. Karen confirms its real price later.
+   *
+   * A repeat with the same key saves nothing and returns the first order, even
+   * if both arrive at the same moment: the database accepts each key once.
+   */
+  async create(
+    order: CreateOrderDto,
+    idempotencyKey: string,
+  ): Promise<CreatedOrderDto> {
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify(order))
+      .digest('hex');
     const { rate, settings, itemsTotalEgp } = await this.quotes.priceItems(
       order.items,
     );
     const data = {
+      idempotencyKey,
+      requestHash,
       contactName: order.contactName,
       contactPhone: order.contactPhone,
       city: order.city,
@@ -63,13 +81,35 @@ export class OrdersService {
           select: { orderNumber: true },
         });
       } catch (error) {
-        // The number is the only unique field, so P2002 means it is taken.
+        // P2002 means a unique field is taken: the key or the order number.
         const isTaken =
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === 'P2002';
-        if (!isTaken || attempt === ORDER_NUMBER_ATTEMPTS) throw error;
+        if (!isTaken) throw error;
+        const first = await this.findRepeated(idempotencyKey, requestHash);
+        if (first) return first;
+        if (attempt === ORDER_NUMBER_ATTEMPTS) throw error;
       }
     }
+  }
+
+  /** The order already saved with this key, or null if there is none. */
+  private async findRepeated(
+    idempotencyKey: string,
+    requestHash: string,
+  ): Promise<CreatedOrderDto | null> {
+    const first = await this.prisma.order.findUnique({
+      where: { idempotencyKey },
+      select: { orderNumber: true, requestHash: true },
+    });
+    if (!first) return null;
+    // Returning the first order here would hide that the new one was not saved.
+    if (first.requestHash !== requestHash) {
+      throw new UnprocessableEntityException(
+        'This Idempotency-Key was already used for a different order.',
+      );
+    }
+    return { orderNumber: first.orderNumber };
   }
 
   /**
