@@ -65,7 +65,7 @@ function previewPrice(orderId: string, sent: RequestInit['body']): unknown {
   if (!preview || JSON.stringify(preview.sent) !== sent) {
     throw new ApiError(
       409,
-      'The demo only knows the total of the suggested prices. In the real dashboard, the API works out the new one.',
+      'The demo cannot work out new prices. In the real dashboard, the API does.',
     );
   }
   return preview.answer;

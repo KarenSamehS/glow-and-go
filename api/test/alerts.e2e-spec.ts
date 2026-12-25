@@ -72,8 +72,6 @@ describe('Email alerts (e2e)', () => {
         items: [
           {
             sheinUrl: 'https://ar.shein.com/dress-p-1.html',
-            originalPriceAed: '100',
-            discountedPriceAed: '50',
             quantity: 2,
           },
         ],
@@ -98,7 +96,8 @@ describe('Email alerts (e2e)', () => {
     const [email] = sender.sent;
     expect(email.subject).toBe(`New customer order ${orderNumber}`);
     expect(email.text).toContain('2 pieces');
-    expect(email.text).toContain('2640.00 EGP');
+    expect(email.text).toContain("Type SHEIN's prices");
+    expect(email.text).not.toContain('EGP');
     expect(JSON.stringify(email)).not.toMatch(/Private|1012345678/);
     expect(await prisma.emailAlert.findFirst()).toMatchObject({
       attempts: 1,

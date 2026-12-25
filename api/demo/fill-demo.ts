@@ -37,6 +37,8 @@ interface Order {
   id: number;
   number: string;
   phone: string;
+  /** What the owner finds on SHEIN. Items of a cart already have theirs. */
+  sheinPrices: Pick<Item, 'originalPriceAed' | 'discountedPriceAed'>[];
 }
 interface OrderDetails {
   items: { id: number }[];
@@ -112,8 +114,10 @@ export async function fillDemo(
         ...(what === 'cart'
           ? { cartUrl: `https://onelink.shein.com/demo-cart-${placed}` }
           : {
-              items: what.map((item, index) => ({
-                ...item,
+              items: what.map(({ size, color, quantity }, index) => ({
+                size,
+                color,
+                quantity,
                 sheinUrl: `https://ar.shein.com/demo-item-${placed}-${index + 1}.html`,
               })),
             }),
@@ -122,7 +126,14 @@ export async function fillDemo(
     const { id } = await prisma.order.findUniqueOrThrow({
       where: { orderNumber },
     });
-    return { id, number: orderNumber, phone };
+    const sheinPrices =
+      what === 'cart'
+        ? []
+        : what.map(({ originalPriceAed, discountedPriceAed }) => ({
+            originalPriceAed,
+            discountedPriceAed,
+          }));
+    return { id, number: orderNumber, phone, sheinPrices };
   };
   const read = (order: Order) =>
     admin<OrderDetails>('GET', `/admin/orders/${order.id}`);
@@ -134,6 +145,7 @@ export async function fillDemo(
         id,
         isHeavy: index in heavy,
         ...(index in heavy && { unitPriceEgp: heavy[index] }),
+        ...order.sheinPrices[index],
       })),
     });
   };

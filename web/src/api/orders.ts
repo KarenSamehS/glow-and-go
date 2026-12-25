@@ -25,8 +25,6 @@ export interface OrderRequest {
     size?: string;
     color?: string;
     quantity: number;
-    originalPriceAed: string;
-    discountedPriceAed: string;
   }[];
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatEgp } from '../../common/format.ts';
+import { toTyped } from '../../common/read-number.ts';
 import {
   card,
   cardTitle,
@@ -89,7 +90,9 @@ function ItemRow({
         <p className="flex-none text-right font-semibold tabular-nums">
           {hasPrice && item.lineTotalEgp !== null
             ? formatEgp(item.lineTotalEgp)
-            : `${item.discountedPriceAed.replace(/\.00$/, '')} AED each`}
+            : item.discountedPriceAed === null
+              ? 'No price yet'
+              : `${toTyped(item.discountedPriceAed)} AED each`}
         </p>
       </div>
       {!isGone && <TakeOff order={order} item={item} number={number} />}

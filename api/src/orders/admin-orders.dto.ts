@@ -123,8 +123,8 @@ export class AdminOrderSummaryDto {
 
   /**
    * The suggested price of the items, without delivery or anything extra for
-   * heavy items. Null while a cart still needs its items. Customers never see
-   * it.
+   * heavy items. Null while a cart still needs its items, and for orders sent
+   * as single items. Customers never see it.
    */
   estimatedItemsEgp: string | null;
 
@@ -173,12 +173,14 @@ export class AdminOrderItemDto {
 
   /** Marked when confirming the price, which is then set by hand. */
   isHeavy: boolean;
-  originalPriceAed: string;
-  discountedPriceAed: string;
+
+  /** SHEIN's prices. Null until they are typed, because customers send none. */
+  originalPriceAed: string | null;
+  discountedPriceAed: string | null;
 
   /**
-   * What one piece costs if it is not heavy. Null once the price can no longer
-   * change. Customers never see it.
+   * What one piece costs if it is not heavy. Null without SHEIN's price, and
+   * once the price can no longer change. Customers never see it.
    */
   suggestedUnitPriceEgp: string | null;
 

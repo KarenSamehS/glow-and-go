@@ -219,7 +219,7 @@ function sendingProblem(error: Error): string {
     return 'Too many orders came from your connection. Wait 10 minutes, then place your order again.';
   }
   if (error instanceof ApiError && error.status === 400) {
-    return 'Your order was not accepted. Check the links, the prices and your mobile number.';
+    return 'Your order was not accepted. Check the links and your mobile number.';
   }
   return 'Your order may not have reached us. Check your internet, then place it again. You will not be charged or ordered for twice.';
 }

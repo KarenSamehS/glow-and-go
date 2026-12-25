@@ -57,8 +57,9 @@ export interface OrderItem {
   color: string | null;
   quantity: number;
   isHeavy: boolean;
-  originalPriceAed: string;
-  discountedPriceAed: string;
+  /** Null until they are typed here, because customers send no prices. */
+  originalPriceAed: string | null;
+  discountedPriceAed: string | null;
   suggestedUnitPriceEgp: string | null;
   chargedPriceAed: string | null;
   unitPriceEgp: string | null;
@@ -124,9 +125,14 @@ export interface ConfirmPrice {
 
 export interface PricePreview {
   aedToEgp: string;
-  items: { id: number; suggestedUnitPriceEgp: string; lineTotalEgp: string }[];
-  itemsTotalEgp: string;
-  depositEgp: string;
+  /** Null for an item without SHEIN's price, as are then both totals. */
+  items: {
+    id: number;
+    suggestedUnitPriceEgp: string | null;
+    lineTotalEgp: string | null;
+  }[];
+  itemsTotalEgp: string | null;
+  depositEgp: string | null;
 }
 
 export interface CartItem {

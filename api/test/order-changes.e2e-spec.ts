@@ -231,6 +231,113 @@ describe('Changing orders (e2e)', () => {
       });
     });
 
+    describe('when only Karen knows SHEIN’s prices', () => {
+      /** A new request as the order form sends it: links and no prices. */
+      const unpriced = async () => {
+        const order = await orders.requested({ estimatedItemsEgp: null });
+        await prisma.orderItem.updateMany({
+          where: { orderId: order.id },
+          data: { originalPriceAed: null, discountedPriceAed: null },
+        });
+        return order;
+      };
+      const DRESS_AED = { originalPriceAed: '100', discountedPriceAed: '50' };
+      const BAG_AED = { originalPriceAed: '60', discountedPriceAed: '60' };
+
+      it('shows no SHEIN price and suggests nothing', async () => {
+        const { id } = await unpriced();
+        const none = {
+          originalPriceAed: null,
+          discountedPriceAed: null,
+          suggestedUnitPriceEgp: null,
+        };
+        expect(await bodyOf(send('get', String(id)).expect(200))).toMatchObject(
+          { items: [none, none] },
+        );
+      });
+
+      it('saves the prices she types while confirming', async () => {
+        const order = await unpriced();
+        const [dress, bag] = price(order).items;
+        const body = await bodyOf(
+          confirm(order.id, {
+            items: [
+              { ...dress, ...DRESS_AED },
+              { ...bag, ...BAG_AED },
+            ],
+          }).expect(200),
+        );
+        expect(body).toMatchObject({
+          price: { itemsTotalEgp: '2410.00', depositEgp: '723.00' },
+          items: [
+            { originalPriceAed: '100.00', unitPriceEgp: '1320.00' },
+            { originalPriceAed: '60.00', unitPriceEgp: '990.00' },
+          ],
+        });
+      });
+
+      it('refuses to confirm until every item has one', async () => {
+        const order = await unpriced();
+        const [dress, bag] = price(order).items;
+        const response = await confirm(order.id, {
+          items: [{ ...dress, ...DRESS_AED }, bag],
+        }).expect(400);
+        expect(message(response)).toBe("Type SHEIN's price of every item.");
+        expect(await history(order.id)).toHaveLength(1);
+      });
+
+      it('previews the items that have one, without a total', async () => {
+        const order = await unpriced();
+        const [dress, bag] = price(order).items;
+        expect(
+          await bodyOf(
+            send('post', `${order.id}/preview-price`, {
+              items: [
+                { ...dress, ...DRESS_AED },
+                { id: bag.id, isHeavy: false },
+              ],
+            }).expect(200),
+          ),
+        ).toEqual({
+          aedToEgp: '16.5',
+          items: [
+            {
+              id: dress.id,
+              suggestedUnitPriceEgp: '1320.00',
+              lineTotalEgp: '1320.00',
+            },
+            { id: bag.id, suggestedUnitPriceEgp: null, lineTotalEgp: null },
+          ],
+          itemsTotalEgp: null,
+          depositEgp: null,
+        });
+      });
+
+      it('needs none for an item that is out of stock', async () => {
+        const order = await unpriced();
+        const [dress, bag] = price(order).items;
+        await send('post', `${order.id}/items/${bag.id}/remove`, {
+          removedQuantity: 1,
+          reason: 'out_of_stock',
+        }).expect(200);
+        const body = {
+          items: [
+            { ...dress, ...DRESS_AED },
+            { id: bag.id, isHeavy: false },
+          ],
+        };
+        const total = { itemsTotalEgp: '1320.00', depositEgp: '396.00' };
+        expect(
+          await bodyOf(
+            send('post', `${order.id}/preview-price`, body).expect(200),
+          ),
+        ).toMatchObject(total);
+        expect(await bodyOf(confirm(order.id, body).expect(200))).toMatchObject(
+          { price: total },
+        );
+      });
+    });
+
     const suggested = async (id: number) => {
       const { items } = (await bodyOf(send('get', String(id)).expect(200))) as {
         items: { suggestedUnitPriceEgp: string | null }[];

@@ -193,7 +193,8 @@ model Order {
   exchangeRateId       Int            @map("exchange_rate_id")
   discountLimitPercent Decimal        @map("discount_limit_percent") @db.Decimal(5, 2)
   /// The suggested items total before Karen changed any price, for Karen only.
-  /// Empty while a cart has no items.
+  /// Empty while a cart has no items, and for orders sent as single items,
+  /// which have no SHEIN prices until Karen confirms.
   estimatedItemsEgp    Decimal?       @map("estimated_items_egp") @db.Decimal(12, 2)
 
   /// What a courier costs, if Karen set it for this order. Cairo's depends on
@@ -240,10 +241,11 @@ model OrderItem {
   size               String?
   color              String?
   quantity           Int
-  /// SHEIN's price before any discount or coupon.
-  originalPriceAed   Decimal    @map("original_price_aed") @db.Decimal(12, 2)
+  /// SHEIN's price before any discount or coupon. Customers are never asked for
+  /// it, so it is empty until Karen types it.
+  originalPriceAed   Decimal?   @map("original_price_aed") @db.Decimal(12, 2)
   /// The same as the original price when there is no discount.
-  discountedPriceAed Decimal    @map("discounted_price_aed") @db.Decimal(12, 2)
+  discountedPriceAed Decimal?   @map("discounted_price_aed") @db.Decimal(12, 2)
 
   /// Bags, shoes, coats and so on. Karen marks them when confirming the price,
   /// and sets their price by hand. Customers are never asked.

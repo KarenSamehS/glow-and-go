@@ -3,7 +3,6 @@ import type { City, OrderRequest } from '../api/orders.ts';
 
 export const MAX_ITEMS = 50;
 const MAX_QUANTITY = 99;
-const MAX_PRICE_AED = 9999.99;
 
 /** What the customer types, as they typed it. */
 export interface OrderItemValues {
@@ -11,9 +10,6 @@ export interface OrderItemValues {
   size: string;
   color: string;
   quantity: string;
-  originalPrice: string;
-  /** Empty when there is no discount. */
-  discountedPrice: string;
 }
 
 export interface OrderValues {
@@ -28,14 +24,7 @@ export interface OrderValues {
 }
 
 export function newItem(): OrderItemValues {
-  return {
-    sheinUrl: '',
-    size: '',
-    color: '',
-    quantity: '1',
-    originalPrice: '',
-    discountedPrice: '',
-  };
+  return { sheinUrl: '', size: '', color: '', quantity: '1' };
 }
 
 export function emptyOrder(): OrderValues {
@@ -50,15 +39,6 @@ export function emptyOrder(): OrderValues {
 }
 
 /** The number to send to the API, or null if it would refuse it. */
-export function readPrice(typed: string): string | null {
-  const price = cleanNumber(typed);
-  const isPrice =
-    /^[0-9]{1,4}(\.[0-9]{1,2})?$/.test(price) &&
-    Number(price) > 0 &&
-    Number(price) <= MAX_PRICE_AED;
-  return isPrice ? price : null;
-}
-
 export function readQuantity(typed: string): number | null {
   const quantity = cleanNumber(typed);
   const isQuantity =
@@ -70,8 +50,6 @@ export function readQuantity(typed: string): number | null {
 
 // These repeat the API's rules, so a mistake shows next to its field. The API
 // checks everything again and has the last word.
-const PRICE_MESSAGE = 'Type a price in AED, such as 49.90';
-
 export const rules = {
   sending: (value: string) => value !== '' || 'Choose a cart or single items',
   cartUrl: (value: string) =>
@@ -82,18 +60,6 @@ export const rules = {
     'Paste the link of one item. It starts with https:// and is on shein.com',
   quantity: (value: string) =>
     readQuantity(value) !== null || `Type a number from 1 to ${MAX_QUANTITY}`,
-  originalPrice: (value: string) => readPrice(value) !== null || PRICE_MESSAGE,
-  discountedPrice: (value: string, originalPrice: string) => {
-    if (value.trim() === '') return true;
-    const discounted = readPrice(value);
-    if (discounted === null) return PRICE_MESSAGE;
-    const original = readPrice(originalPrice);
-    return (
-      original === null ||
-      Number(discounted) <= Number(original) ||
-      'This must not be more than the original price'
-    );
-  },
   name: (value: string) => value.trim() !== '' || 'Type your name',
   phone: (value: string) =>
     isEgyptianMobile(value) ||
@@ -131,14 +97,9 @@ export function toOrderRequest(values: OrderValues): OrderRequest {
   return {
     ...customer,
     items: values.items.map((item) => {
-      const originalPriceAed = readPrice(item.originalPrice);
       const quantity = readQuantity(item.quantity);
-      if (originalPriceAed === null || quantity === null) {
-        throw new Error('The numbers were not checked.');
-      }
+      if (quantity === null) throw new Error('The number was not checked.');
       return {
-        originalPriceAed,
-        discountedPriceAed: readPrice(item.discountedPrice) ?? originalPriceAed,
         quantity,
         sheinUrl: item.sheinUrl.trim(),
         size: item.size.trim() || undefined,

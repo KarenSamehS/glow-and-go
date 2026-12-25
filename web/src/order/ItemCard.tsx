@@ -66,29 +66,6 @@ export function ItemCard({
           {...register(`items.${index}.quantity`, { validate: rules.quantity })}
         />
       </div>
-      <div className={row}>
-        <Field
-          label="Original price in AED"
-          inputMode="decimal"
-          autoComplete="off"
-          error={errors?.originalPrice?.message}
-          {...register(`items.${index}.originalPrice`, {
-            validate: rules.originalPrice,
-            deps: `items.${index}.discountedPrice`,
-          })}
-        />
-        <Field
-          label="Price after discount"
-          placeholder="If it has one"
-          inputMode="decimal"
-          autoComplete="off"
-          error={errors?.discountedPrice?.message}
-          {...register(`items.${index}.discountedPrice`, {
-            validate: (value, { items }) =>
-              rules.discountedPrice(value, items[index].originalPrice),
-          })}
-        />
-      </div>
     </section>
   );
 }

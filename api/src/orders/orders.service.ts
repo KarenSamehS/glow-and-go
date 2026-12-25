@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AlertsService } from '../alerts/alerts.service';
-import { type Decimal, formatMoney, moneyOrNull } from '../common/money';
+import { formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { type Order, Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
@@ -40,8 +40,8 @@ export class OrdersService {
   ) {}
 
   /**
-   * Saves a request. The customer gets an order number and no price, because
-   * Karen confirms every price first. The suggested one is for Karen only.
+   * Saves a request. Nobody has a price yet: Karen looks up SHEIN's prices and
+   * confirms what the customer pays.
    *
    * A repeat with the same key saves nothing and returns the first order, even
    * if both arrive at the same moment: the database accepts each key once.
@@ -57,13 +57,6 @@ export class OrdersService {
       this.exchangeRates.getCurrent(),
       this.settings.getPricing(),
     ]);
-    // A cart has no items yet, so there is nothing to suggest a price for.
-    const suggestedItemsEgp =
-      order.items &&
-      this.pricing.suggestedItemsTotal(order.items, {
-        discountLimitPercent,
-        aedToEgp: rate.aedToEgp,
-      });
     const data = {
       idempotencyKey,
       requestHash,
@@ -73,7 +66,6 @@ export class OrdersService {
       cartUrl: order.cartUrl,
       exchangeRateId: rate.id,
       discountLimitPercent,
-      estimatedItemsEgp: suggestedItemsEgp,
       items: {
         create: order.items?.map((item) => ({
           source: 'shein_link' as const,
@@ -81,8 +73,6 @@ export class OrdersService {
           size: item.size,
           color: item.color,
           quantity: item.quantity,
-          originalPriceAed: item.originalPriceAed,
-          discountedPriceAed: item.discountedPriceAed,
         })),
       },
       statusHistory: { create: { toStatus: 'requested' as const } },
@@ -98,7 +88,7 @@ export class OrdersService {
             ...data,
             orderNumber,
             emailAlerts: {
-              create: this.newOrderAlert(orderNumber, order, suggestedItemsEgp),
+              create: this.newOrderAlert(orderNumber, order),
             },
           },
           select: { id: true },
@@ -118,17 +108,13 @@ export class OrdersService {
     }
   }
 
-  private newOrderAlert(
-    orderNumber: string,
-    { items }: CreateOrderDto,
-    suggestedItemsEgp?: Decimal,
-  ) {
+  private newOrderAlert(orderNumber: string, { items }: CreateOrderDto) {
     const lines = [`${orderNumber} is waiting for its price.`];
-    if (items && suggestedItemsEgp) {
+    if (items) {
       const pieces = items.reduce((total, item) => total + item.quantity, 0);
       lines.push(
         `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}.`,
-        `Suggested price: ${formatMoney(suggestedItemsEgp)} EGP, without anything extra for heavy items.`,
+        "Type SHEIN's prices from the links, then confirm what the customer pays.",
       );
     } else {
       lines.push(

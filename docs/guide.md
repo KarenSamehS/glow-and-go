@@ -62,7 +62,7 @@ Changes to files in `api/src` and `web/src` reload by themselves. If they don't 
 
 `PricingService` in `api/src/pricing/` does every price calculation, following the approved design. Money is always an exact decimal, never a floating-point number. In requests and answers it is text, such as `"1320.00"`.
 
-**Customers see no price until the owner confirms it.** They type SHEIN's prices in AED, and the site says that the price will be confirmed. The owner sees a suggested EGP price for each item and can change it. Nothing the customer can open shows that suggestion.
+**Customers see no price until the owner confirms it.** They type no price either: they send links, and the site says that the price will be confirmed. The owner opens each link and types SHEIN's price in AED. The dashboard then suggests an EGP price for the item, which the owner can change. Nothing the customer can open shows SHEIN's price or that suggestion.
 
 **Heavy items** (bags, shoes, coats, boots) are marked by the owner only, who types their price by hand. Customers are never asked whether an item is heavy.
 
@@ -164,7 +164,7 @@ The live site needs its own `JWT_SECRET`, long and random. The API does not star
 These steps are for the owner, so they need the [admin login](#admin-login).
 
 1. **Enter the items,** only if the customer [sent a cart](#orders-sent-as-a-cart).
-2. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing.
+2. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. The first time, each one needs SHEIN's prices (`originalPriceAed` and `discountedPriceAed`), because orders sent as single items come without them; after that, the saved ones stay unless new ones are sent. Heavy items also need a typed price for one piece; the others are calculated. The discount limit can be changed in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing. Items may still miss SHEIN's prices there; the totals are then null.
 3. **It joins a batch by itself** once its deposit is paid: the open batch with the nearest ordering day that has not passed. Without one it waits, and joins when the next batch is made (`POST /admin/batches`). `POST /admin/batches/:id/orders` moves orders to another open batch.
 4. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, description, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
 5. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
@@ -192,7 +192,7 @@ Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two cl
 
 The app does not read SHEIN's pages, so the owner opens the cart and enters what is in it.
 
-1. `GET /admin/orders` shows the cart's link in `cartUrl`. While `estimatedItemsEgp` is null, the cart still needs its items.
+1. `GET /admin/orders` shows the cart's link in `cartUrl`. While the order has no items, the cart still needs them, and `estimatedItemsEgp` is null.
 2. `PUT /admin/orders/:id/cart-items` saves them: a short description, quantity and SHEIN's prices, with size, color and the item's own link if there are any. Each save replaces the whole list.
 3. From there it is like any other order. The customer sees each description with its price once the prices are confirmed.
 
