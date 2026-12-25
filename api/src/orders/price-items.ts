@@ -7,6 +7,9 @@ import type { LockedOrder } from './lock-order';
 /**
  * Works out what Karen's prices for an order come to, for the preview and for
  * confirming alike. It saves nothing.
+ *
+ * An item without SHEIN's price has no price yet, and neither has the order,
+ * unless every piece of that item was taken off.
  */
 export function priceItems(
   order: Pick<LockedOrder, 'items' | 'discountLimitPercent'>,
@@ -20,12 +23,23 @@ export function priceItems(
     : order.discountLimitPercent;
 
   const items = matchItems(order.items, body.items).map(([item, price]) => {
-    const originalPriceAed = new Decimal(
-      price.originalPriceAed ?? item.originalPriceAed,
-    );
-    const discountedPriceAed = new Decimal(
-      price.discountedPriceAed ?? item.discountedPriceAed,
-    );
+    const quantity = item.quantity - item.removedQuantity;
+    const heavySurchargeEgp = new Decimal(price.heavySurchargeEgp ?? 0);
+    const original = price.originalPriceAed ?? item.originalPriceAed;
+    const discounted = price.discountedPriceAed ?? item.discountedPriceAed;
+    if (original === null || discounted === null) {
+      return {
+        id: item.id,
+        suggestedUnitPriceEgp: null,
+        prices: {
+          isHeavy: price.isHeavy,
+          heavySurchargeEgp,
+          lineTotalEgp: quantity === 0 ? new Decimal(0) : null,
+        },
+      };
+    }
+    const originalPriceAed = new Decimal(original);
+    const discountedPriceAed = new Decimal(discounted);
     const calculated = pricing.itemPrice({
       originalPriceAed,
       discountedPriceAed,
@@ -35,7 +49,6 @@ export function priceItems(
     const unitPriceEgp = price.unitPriceEgp
       ? new Decimal(price.unitPriceEgp)
       : calculated.unitPriceEgp;
-    const heavySurchargeEgp = new Decimal(price.heavySurchargeEgp ?? 0);
     return {
       id: item.id,
       suggestedUnitPriceEgp: calculated.unitPriceEgp,
@@ -49,20 +62,24 @@ export function priceItems(
         lineTotalEgp: pricing.lineTotal({
           unitPriceEgp,
           heavySurchargeEgp,
-          quantity: item.quantity - item.removedQuantity,
+          quantity,
         }),
       },
     };
   });
 
-  const itemsTotalEgp = pricing.itemsTotal(
-    items.map(({ prices }) => prices.lineTotalEgp),
-  );
+  const lineTotalsEgp = items.map(({ prices }) => prices.lineTotalEgp);
+  if (!lineTotalsEgp.every((total) => total !== null)) {
+    return { discountLimitPercent, items, totals: null };
+  }
+  const itemsTotalEgp = pricing.itemsTotal(lineTotalsEgp);
   return {
     discountLimitPercent,
     items,
-    itemsTotalEgp,
-    depositEgp: pricing.deposit(itemsTotalEgp, depositPercent),
+    totals: {
+      itemsTotalEgp,
+      depositEgp: pricing.deposit(itemsTotalEgp, depositPercent),
+    },
   };
 }
 

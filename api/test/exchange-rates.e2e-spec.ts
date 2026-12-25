@@ -15,6 +15,7 @@ const SETTINGS = {
   delivery_fee_cairo_up_to_5kg_egp: '190',
 };
 const DRESS = {
+  description: 'Pink summer dress',
   sheinUrl: 'https://ar.shein.com/dress-p-1.html',
   originalPriceAed: '100',
   discountedPriceAed: '50',
@@ -51,7 +52,7 @@ describe('Exchange rates (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  /** Places an order and returns the price suggested to Karen. */
+  /** Enters the items of a new cart and returns the price suggested to Karen. */
   async function suggestedPrice(items: object[]): Promise<string | null> {
     await request(app.getHttpServer())
       .post('/api/v1/orders')
@@ -60,9 +61,17 @@ describe('Exchange rates (e2e)', () => {
         contactName: 'Test Customer',
         contactPhone: PHONE,
         city: 'alexandria',
-        items,
+        cartUrl: 'https://onelink.shein.com/65/cart',
       })
       .expect(201);
+    const { id } = await prisma.order.findFirstOrThrow({
+      orderBy: { id: 'desc' },
+    });
+    await request(app.getHttpServer())
+      .put(`/api/v1/admin/orders/${id}/cart-items`)
+      .set('Authorization', token)
+      .send({ items })
+      .expect(200);
     const { body } = (await request(app.getHttpServer())
       .get('/api/v1/admin/orders')
       .set('Authorization', token)

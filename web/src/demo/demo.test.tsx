@@ -48,13 +48,28 @@ it('finds orders with the filters and the search', async () => {
 });
 
 it('shows a suggested total, and saves nothing', async () => {
-  open('/demo/admin/orders/9');
+  // Youssef's price ran out, so the suggestion is worked out again.
+  open('/demo/admin/orders/7');
   const form = await screen.findByRole('region', { name: 'Next step' });
   const confirm = within(form).getByRole('button', { name: 'Confirm price' });
   await vi.waitFor(() => expect(confirm).toBeEnabled());
   await userEvent.click(confirm);
   expect(await within(form).findByRole('alert')).toHaveTextContent(
     'This is a demo, so nothing is saved.',
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('opens a new request without an error, and says it cannot price it', async () => {
+  open('/demo/admin/orders/9');
+  const form = await screen.findByRole('region', { name: 'Next step' });
+  const [original] = within(form).getAllByLabelText('Original price in AED');
+  expect(within(form).getByRole('alert')).toBeEmptyDOMElement();
+  await userEvent.type(original, '1');
+  await vi.waitFor(() =>
+    expect(within(form).getByRole('alert')).toHaveTextContent(
+      'The demo cannot work out new prices.',
+    ),
   );
   expect(fetch).not.toHaveBeenCalled();
 });

@@ -202,8 +202,6 @@ describe('Cart orders (e2e)', () => {
     const item = {
       sheinUrl: DRESS.sheinUrl,
       quantity: 1,
-      originalPriceAed: '100',
-      discountedPriceAed: '50',
     };
     it.each([
       ['neither a cart nor items', { cartUrl: undefined }],
@@ -325,6 +323,14 @@ describe('Cart orders (e2e)', () => {
       ['a long description', [{ ...BAG, description: 'a'.repeat(201) }]],
       ['a link to another site', [{ ...BAG, sheinUrl: 'https://example.com' }]],
       ['no price', [{ ...BAG, originalPriceAed: undefined }]],
+      ['a price of zero', [{ ...BAG, discountedPriceAed: '0' }]],
+      ['a negative price', [{ ...BAG, discountedPriceAed: '-5' }]],
+      ['a price not a number', [{ ...BAG, originalPriceAed: 'NaN' }]],
+      ['a price written as 1e2', [{ ...BAG, originalPriceAed: '1e2' }]],
+      ['three decimals', [{ ...BAG, originalPriceAed: '100.005' }]],
+      ['a price above the limit', [{ ...BAG, originalPriceAed: '10000' }]],
+      ['a price sent as a number', [{ ...BAG, originalPriceAed: 100 }]],
+      ['a discounted price too high', [{ ...BAG, discountedPriceAed: '61' }]],
       ['a price in EGP', [{ ...BAG, unitPriceEgp: '1' }]],
       ['no items', []],
       ['too many items', Array<object>(51).fill(BAG)],

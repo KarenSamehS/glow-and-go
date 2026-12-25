@@ -3,28 +3,10 @@ import {
   emptyOrder,
   newItem,
   type OrderValues,
-  readPrice,
   readQuantity,
   rules,
   toOrderRequest,
 } from './order-form.ts';
-
-describe('readPrice', () => {
-  it.each([
-    ['49.90', '49.90'],
-    [' 100 ', '100'],
-    ['49,90', '49.90'],
-    ['٤٩٫٩٠', '49.90'],
-    ['9999.99', '9999.99'],
-  ])('reads %s as %s', (typed, price) => {
-    expect(readPrice(typed)).toBe(price);
-  });
-
-  it.each(['', '0', '-5', '1e3', 'AED 50', '49.999', '1,200', '10000'])(
-    'refuses "%s"',
-    (typed) => expect(readPrice(typed)).toBeNull(),
-  );
-});
 
 describe('readQuantity', () => {
   it('reads Arabic digits', () => expect(readQuantity('٣')).toBe(3));
@@ -35,13 +17,6 @@ describe('readQuantity', () => {
 });
 
 describe('rules', () => {
-  it('needs a discounted price only if there is one', () => {
-    expect(rules.discountedPrice('', '100')).toBe(true);
-    expect(rules.discountedPrice('80', '100')).toBe(true);
-    expect(rules.discountedPrice('100.01', '100')).toEqual(expect.any(String));
-    expect(rules.discountedPrice('abc', '100')).toEqual(expect.any(String));
-  });
-
   it.each([
     'https://ar.shein.com/dress-p-1.html',
     ' https://shein.com/x ',
@@ -77,9 +52,7 @@ describe('toOrderRequest', () => {
   const values: OrderValues = {
     ...emptyOrder(),
     sending: 'items',
-    items: [
-      { ...newItem(), sheinUrl: ' https://shein.com/x ', originalPrice: '50' },
-    ],
+    items: [{ ...newItem(), sheinUrl: ' https://shein.com/x ' }],
     name: ' Test Customer ',
     phone: '01012345678',
     city: 'cairo',
@@ -92,12 +65,7 @@ describe('toOrderRequest', () => {
       contactPhone: '01012345678',
       city: 'cairo',
     });
-    expect(items?.[0]).toMatchObject({
-      sheinUrl: 'https://shein.com/x',
-      size: undefined,
-      quantity: 1,
-      originalPriceAed: '50',
-      discountedPriceAed: '50',
-    });
+    // Nothing about prices: the API refuses an order that has any.
+    expect(items).toEqual([{ sheinUrl: 'https://shein.com/x', quantity: 1 }]);
   });
 });

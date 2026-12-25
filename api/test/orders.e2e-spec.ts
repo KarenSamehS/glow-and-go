@@ -19,14 +19,10 @@ const DRESS = {
   sheinUrl: 'https://ar.shein.com/dress-p-1.html',
   size: 'M',
   color: 'Pink',
-  originalPriceAed: '100',
-  discountedPriceAed: '50',
   quantity: 1,
 };
 const BAG = {
   sheinUrl: 'https://onelink.shein.com/51/bag',
-  originalPriceAed: '60',
-  discountedPriceAed: '60',
   quantity: 2,
 };
 const ORDER = {
@@ -107,16 +103,6 @@ describe('Placing and tracking orders (e2e)', () => {
   }
 
   describe('POST /orders', () => {
-    /** Prices come back from the database as decimals, not text. */
-    const aed = (original: string, discounted: string) => ({
-      originalPriceAed: decimal(original),
-      discountedPriceAed: decimal(discounted),
-    });
-    const decimal = (value: string) =>
-      ({
-        asymmetricMatch: (actual: unknown) => String(actual) === value,
-      }) as unknown;
-
     it('saves the request, its items and its first status', async () => {
       const { body } = (await place(ORDER).expect(201)) as {
         body: { orderNumber: string };
@@ -143,15 +129,16 @@ describe('Placing and tracking orders (e2e)', () => {
         quoteExpiresAt: null,
       });
       expect(saved.discountLimitPercent.toString()).toBe('20');
-      // For Karen: 1,320 for the dress and 990 for each of the two bags.
-      expect(saved.estimatedItemsEgp?.toString()).toBe('3300');
+      // Karen looks up SHEIN's prices, so there is nothing to suggest yet.
+      expect(saved.estimatedItemsEgp).toBeNull();
+      const noPrices = {
+        originalPriceAed: null,
+        discountedPriceAed: null,
+        unitPriceEgp: null,
+      };
       expect(saved.items).toMatchObject([
-        { ...DRESS, isHeavy: false, source: 'shein_link', ...aed('100', '50') },
-        { ...BAG, size: null, color: null, ...aed('60', '60') },
-      ]);
-      expect(saved.items.map((item) => item.unitPriceEgp)).toEqual([
-        null,
-        null,
+        { ...DRESS, ...noPrices, isHeavy: false, source: 'shein_link' },
+        { ...BAG, ...noPrices, size: null, color: null },
       ]);
       expect(saved.statusHistory).toMatchObject([
         { fromStatus: null, toStatus: 'requested', changedById: null },
@@ -290,14 +277,8 @@ describe('Placing and tracking orders (e2e)', () => {
       ['no pieces', withItem({ quantity: 0 })],
       ['half a piece', withItem({ quantity: 1.5 })],
       ['too many pieces', withItem({ quantity: 100 })],
-      ['a price of zero', withItem({ discountedPriceAed: '0' })],
-      ['a negative price', withItem({ discountedPriceAed: '-5' })],
-      ['a price that is not a number', withItem({ originalPriceAed: 'NaN' })],
-      ['a price written as 1e2', withItem({ originalPriceAed: '1e2' })],
-      ['three decimals', withItem({ originalPriceAed: '100.005' })],
-      ['a price above the limit', withItem({ originalPriceAed: '10000' })],
-      ['a price sent as a number', withItem({ originalPriceAed: 100 })],
-      ['a discounted price too high', withItem({ discountedPriceAed: '101' })],
+      ['a price in AED', withItem({ originalPriceAed: '100' })],
+      ['a discounted price', withItem({ discountedPriceAed: '50' })],
       ['a price in EGP', withItem({ unitPriceEgp: '1' })],
       ['a status', { ...ORDER, status: 'deposit_paid' }],
     ])('refuses %s', async (_name, body) => {

@@ -12,19 +12,24 @@ import {
   MAX_ITEMS,
   newItem,
   type OrderItemValues,
-  readPrice,
   readQuantity,
   rules,
 } from '../../order/order-form.ts';
 import { Problem } from '../parts/Problem.tsx';
 import { useChange } from '../queries.ts';
 import { type AdminOrder, type CartItem, saveCartItems } from './orders-api.ts';
+import { priceRules, readSheinPrice, type SheinPrice } from './shein-price.ts';
 
 interface CartValues {
-  items: (OrderItemValues & { description: string })[];
+  items: (OrderItemValues & SheinPrice & { description: string })[];
 }
 
-const emptyItem = () => ({ ...newItem(), description: '' });
+const emptyItem = () => ({
+  ...newItem(),
+  description: '',
+  originalPrice: '',
+  discountedPrice: '',
+});
 
 /**
  * Types in what is in the customer's SHEIN cart, because the app cannot read
@@ -148,7 +153,7 @@ export function CartItemsForm({
                   autoComplete="off"
                   error={errors?.originalPrice?.message}
                   {...register(`items.${index}.originalPrice`, {
-                    validate: rules.originalPrice,
+                    validate: priceRules.originalPrice,
                     deps: `items.${index}.discountedPrice`,
                   })}
                 />
@@ -160,7 +165,10 @@ export function CartItemsForm({
                   error={errors?.discountedPrice?.message}
                   {...register(`items.${index}.discountedPrice`, {
                     validate: (typed, { items }) =>
-                      rules.discountedPrice(typed, items[index].originalPrice),
+                      priceRules.discountedPrice(
+                        typed,
+                        items[index].originalPrice,
+                      ),
                   })}
                 />
               </div>
@@ -216,19 +224,19 @@ function toValues(item: AdminOrder['items'][number]) {
     size: item.size ?? '',
     color: item.color ?? '',
     quantity: String(item.quantity),
-    originalPrice: toTyped(item.originalPriceAed),
+    originalPrice: toTyped(item.originalPriceAed ?? ''),
     discountedPrice:
       item.discountedPriceAed === item.originalPriceAed
         ? ''
-        : toTyped(item.discountedPriceAed),
+        : toTyped(item.discountedPriceAed ?? ''),
   };
 }
 
 /** Turns checked values into what the API expects. */
 function toCartItem(item: CartValues['items'][number]): CartItem {
-  const originalPriceAed = readPrice(item.originalPrice);
+  const price = readSheinPrice(item);
   const quantity = readQuantity(item.quantity);
-  if (originalPriceAed === null || quantity === null) {
+  if (price === null || quantity === null) {
     throw new Error('The numbers were not checked.');
   }
   return {
@@ -237,7 +245,6 @@ function toCartItem(item: CartValues['items'][number]): CartItem {
     size: item.size.trim() || undefined,
     color: item.color.trim() || undefined,
     quantity,
-    originalPriceAed,
-    discountedPriceAed: readPrice(item.discountedPrice) ?? originalPriceAed,
+    ...price,
   };
 }

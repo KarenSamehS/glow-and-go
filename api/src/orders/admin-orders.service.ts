@@ -176,18 +176,19 @@ export class AdminOrdersService {
         color: item.color,
         quantity: item.quantity,
         isHeavy: item.isHeavy,
-        originalPriceAed: formatMoney(item.originalPriceAed),
-        discountedPriceAed: formatMoney(item.discountedPriceAed),
-        suggestedUnitPriceEgp: canBePriced
-          ? formatMoney(
-              this.pricing.itemPrice({
-                originalPriceAed: item.originalPriceAed,
-                discountedPriceAed: item.discountedPriceAed,
-                discountLimitPercent: order.discountLimitPercent,
-                aedToEgp: rate.aedToEgp,
-              }).unitPriceEgp,
-            )
-          : null,
+        originalPriceAed: moneyOrNull(item.originalPriceAed),
+        discountedPriceAed: moneyOrNull(item.discountedPriceAed),
+        suggestedUnitPriceEgp:
+          canBePriced && item.originalPriceAed && item.discountedPriceAed
+            ? formatMoney(
+                this.pricing.itemPrice({
+                  originalPriceAed: item.originalPriceAed,
+                  discountedPriceAed: item.discountedPriceAed,
+                  discountLimitPercent: order.discountLimitPercent,
+                  aedToEgp: rate.aedToEgp,
+                }).unitPriceEgp,
+              )
+            : null,
         chargedPriceAed: moneyOrNull(item.chargedPriceAed),
         unitPriceEgp: moneyOrNull(item.unitPriceEgp),
         lineTotalEgp: moneyOrNull(item.lineTotalEgp),

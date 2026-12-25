@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Decimal, formatMoney } from '../common/money';
+import { Decimal, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import type { OrderStatus, RemovedReason } from '../generated/prisma/enums';
 import { PricingService } from '../pricing/pricing.service';
@@ -176,8 +176,17 @@ export class ChangeOrdersService {
       const rate = isQuoteExpired(order, now)
         ? currentRate
         : order.exchangeRate;
-      const { discountLimitPercent, items, itemsTotalEgp, depositEgp } =
-        priceItems(order, body, rate.aedToEgp, depositPercent, this.pricing);
+      const { discountLimitPercent, items, totals } = priceItems(
+        order,
+        body,
+        rate.aedToEgp,
+        depositPercent,
+        this.pricing,
+      );
+      if (!totals) {
+        throw new BadRequestException("Type SHEIN's price of every item.");
+      }
+      const { itemsTotalEgp, depositEgp } = totals;
       for (const { id, prices } of items) {
         await tx.orderItem.update({ where: { id }, data: prices });
       }
@@ -230,11 +239,11 @@ export class ChangeOrdersService {
       aedToEgp: aedToEgp.toString(),
       items: priced.items.map(({ id, suggestedUnitPriceEgp, prices }) => ({
         id,
-        suggestedUnitPriceEgp: formatMoney(suggestedUnitPriceEgp),
-        lineTotalEgp: formatMoney(prices.lineTotalEgp),
+        suggestedUnitPriceEgp: moneyOrNull(suggestedUnitPriceEgp),
+        lineTotalEgp: moneyOrNull(prices.lineTotalEgp),
       })),
-      itemsTotalEgp: formatMoney(priced.itemsTotalEgp),
-      depositEgp: formatMoney(priced.depositEgp),
+      itemsTotalEgp: moneyOrNull(priced.totals?.itemsTotalEgp ?? null),
+      depositEgp: moneyOrNull(priced.totals?.depositEgp ?? null),
     };
   }
 

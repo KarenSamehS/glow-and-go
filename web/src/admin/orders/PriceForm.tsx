@@ -21,6 +21,7 @@ import {
   previewPrice,
 } from './orders-api.ts';
 import { newPriceDraft, type PriceDraft, toPrices } from './price-draft.ts';
+import { priceRules, type SheinPrice } from './shein-price.ts';
 
 /**
  * Sets the price of every item. The API works out every suggestion and total,
@@ -46,7 +47,8 @@ export function PriceForm({
         ]),
       ),
   );
-  const prices = toPrices(order, draft, suggestions);
+  const typed = toPrices(order, draft, suggestions);
+  const prices = typed?.prices ?? null;
   const preview = useQuery({
     queryKey: ['admin', 'price-preview', order.id, prices],
     queryFn: () => previewPrice(order.id, prices!),
@@ -57,20 +59,21 @@ export function PriceForm({
   // The total on the screen must be for what is typed now.
   const isCurrent =
     prices !== null && preview.data !== undefined && !preview.isPlaceholderData;
+  const canConfirm = isCurrent && typed!.isComplete;
 
   // Another discount limit or SHEIN price brings other suggestions. A price
   // that was not typed follows them.
   if (isCurrent) {
     const isNew = preview.data.items.some(
       ({ id, suggestedUnitPriceEgp }) =>
-        suggestions.get(id) !== toTyped(suggestedUnitPriceEgp),
+        suggestions.get(id) !== toTyped(suggestedUnitPriceEgp ?? ''),
     );
     if (isNew) {
       setSuggestions(
         new Map(
           preview.data.items.map(({ id, suggestedUnitPriceEgp }) => [
             id,
-            toTyped(suggestedUnitPriceEgp),
+            toTyped(suggestedUnitPriceEgp ?? ''),
           ]),
         ),
       );
@@ -88,10 +91,16 @@ export function PriceForm({
       items: { ...before.items, [id]: { ...before.items[id], ...part } },
     }));
 
+  const total = (amount: string | null | undefined) =>
+    canConfirm && amount ? formatEgp(amount) : '–';
+
   return (
     <section aria-label="Next step" className={`${card} border-blush bg-blush`}>
       <div>
         <h2 className={cardTitle}>Set the price</h2>
+        {order.items.some((item) => item.originalPriceAed === null) && (
+          <p>Open each item on SHEIN and type its price in AED.</p>
+        )}
         <p>
           The suggested price is SHEIN's price at{' '}
           {preview.data?.aedToEgp ?? order.aedToEgp} EGP for 1 AED. Type your
@@ -103,7 +112,7 @@ export function PriceForm({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (isCurrent && !saving.isPending) saving.mutate(prices);
+          if (canConfirm && !saving.isPending) saving.mutate(prices);
         }}
       >
         {order.items.map((item, index) =>
@@ -132,15 +141,12 @@ export function PriceForm({
         <dl aria-busy={!isCurrent}>
           <AmountRow
             label="Total"
-            amount={isCurrent ? formatEgp(preview.data.itemsTotalEgp) : '–'}
+            amount={total(preview.data?.itemsTotalEgp)}
             isTotal
           />
-          <AmountRow
-            label="Deposit"
-            amount={isCurrent ? formatEgp(preview.data.depositEgp) : '–'}
-          />
+          <AmountRow label="Deposit" amount={total(preview.data?.depositEgp)} />
         </dl>
-        {prices === null && (
+        {!typed?.isComplete && (
           <p className="font-semibold">Fill in every price to see the total.</p>
         )}
         <Problem error={saving.error ?? preview.error} />
@@ -148,7 +154,7 @@ export function PriceForm({
           <button
             type="submit"
             className={mainButton}
-            disabled={!isCurrent || saving.isPending}
+            disabled={!canConfirm || saving.isPending}
           >
             Confirm price
           </button>
@@ -188,10 +194,14 @@ function ItemPrice({
         <div className="min-w-0">
           <ItemName item={item} cartUrl={cartUrl} number={number} />
           <p className="text-sm wrap-anywhere">{itemDetails(item)}</p>
-          <p className="text-sm">
-            SHEIN price {toTyped(item.originalPriceAed)} AED
-            {isDiscounted && `, now ${toTyped(item.discountedPriceAed)} AED`}
-          </p>
+          {item.originalPriceAed !== null &&
+            item.discountedPriceAed !== null && (
+              <p className="text-sm">
+                SHEIN price {toTyped(item.originalPriceAed)} AED
+                {isDiscounted &&
+                  `, now ${toTyped(item.discountedPriceAed)} AED`}
+              </p>
+            )}
         </div>
         <label className="flex min-h-11 items-center gap-2.5 text-[15px]">
           <input
@@ -209,10 +219,39 @@ function ItemPrice({
           Heavy item
         </label>
       </div>
+      {draft.sheinPrice ? (
+        <SheinPriceFields
+          price={draft.sheinPrice}
+          onChange={(sheinPrice) => onChange({ sheinPrice })}
+        />
+      ) : (
+        <div>
+          <button
+            type="button"
+            className={textButton}
+            onClick={() =>
+              onChange({
+                sheinPrice: {
+                  originalPrice: toTyped(item.originalPriceAed ?? ''),
+                  discountedPrice: isDiscounted
+                    ? toTyped(item.discountedPriceAed ?? '')
+                    : '',
+                },
+              })
+            }
+          >
+            Correct SHEIN's price
+          </button>
+        </div>
+      )}
       <div className="grid gap-3.5 sm:grid-cols-2">
         <Field
           label="Price in EGP"
-          note={`Suggested ${formatEgp(suggested)}${item.quantity > 1 ? ' for each piece' : ''}`}
+          note={
+            suggested === ''
+              ? "Suggested once you type SHEIN's price."
+              : `Suggested ${formatEgp(suggested)}${item.quantity > 1 ? ' for each piece' : ''}`
+          }
           inputMode="numeric"
           autoComplete="off"
           value={draft.price ?? suggested}
@@ -232,53 +271,49 @@ function ItemPrice({
           />
         )}
       </div>
-      {draft.sheinPrices ? (
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <Field
-            label="Original price in AED"
-            inputMode="decimal"
-            autoComplete="off"
-            value={draft.sheinPrices.original}
-            onChange={({ target }) =>
-              onChange({
-                sheinPrices: { ...draft.sheinPrices!, original: target.value },
-              })
-            }
-          />
-          <Field
-            label="Price after discount in AED"
-            note="The same as the original if there is no discount."
-            inputMode="decimal"
-            autoComplete="off"
-            value={draft.sheinPrices.discounted}
-            onChange={({ target }) =>
-              onChange({
-                sheinPrices: {
-                  ...draft.sheinPrices!,
-                  discounted: target.value,
-                },
-              })
-            }
-          />
-        </div>
-      ) : (
-        <div>
-          <button
-            type="button"
-            className={textButton}
-            onClick={() =>
-              onChange({
-                sheinPrices: {
-                  original: item.originalPriceAed,
-                  discounted: item.discountedPriceAed,
-                },
-              })
-            }
-          >
-            Correct SHEIN's price
-          </button>
-        </div>
-      )}
     </fieldset>
+  );
+}
+
+function SheinPriceFields({
+  price,
+  onChange,
+}: {
+  price: SheinPrice;
+  onChange: (price: SheinPrice) => void;
+}) {
+  const { originalPrice, discountedPrice } = price;
+  const original = priceRules.originalPrice(originalPrice);
+  const discounted = priceRules.discountedPrice(discountedPrice, originalPrice);
+  return (
+    <div className="grid gap-3.5 sm:grid-cols-2">
+      <Field
+        label="Original price in AED"
+        note="For one piece, before any discount."
+        // An empty field is not a mistake yet: the form says what is missing.
+        error={
+          original === true || originalPrice.trim() === ''
+            ? undefined
+            : original
+        }
+        inputMode="decimal"
+        autoComplete="off"
+        value={originalPrice}
+        onChange={({ target }) =>
+          onChange({ ...price, originalPrice: target.value })
+        }
+      />
+      <Field
+        label="Price after discount in AED"
+        note="Leave it empty if there is none."
+        error={discounted === true ? undefined : discounted}
+        inputMode="decimal"
+        autoComplete="off"
+        value={discountedPrice}
+        onChange={({ target }) =>
+          onChange({ ...price, discountedPrice: target.value })
+        }
+      />
+    </div>
   );
 }

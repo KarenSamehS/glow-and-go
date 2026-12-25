@@ -31,8 +31,6 @@ const ITEMS_EXAMPLE = {
       sheinUrl: 'https://ar.shein.com/example-dress-p-12345.html',
       size: 'M',
       color: 'Pink',
-      originalPriceAed: '100',
-      discountedPriceAed: '50',
       quantity: 1,
     },
   ],

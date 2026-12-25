@@ -24,6 +24,36 @@ const retype = async (field: HTMLElement, text: string) => {
   await userEvent.type(field, text);
 };
 
+/** The order as the customer sends it: links, and no SHEIN prices. */
+function unpricedOrder(): AdminOrder {
+  const order = newOrder({ estimatedItemsEgp: null });
+  order.items = order.items.map((item) => ({
+    ...item,
+    originalPriceAed: null,
+    discountedPriceAed: null,
+    suggestedUnitPriceEgp: null,
+  }));
+  return order;
+}
+
+/** The same for that order: an item has no price until its AED price is sent. */
+function unpricedPreview(call: Call): PricePreview {
+  const { items } = call.body as ConfirmPrice;
+  const all = preview(call);
+  const isMissing = items.map(
+    ({ originalPriceAed }) => originalPriceAed === undefined,
+  );
+  return {
+    ...all,
+    items: all.items.map((item, index) =>
+      isMissing[index]
+        ? { id: item.id, suggestedUnitPriceEgp: null, lineTotalEgp: null }
+        : item,
+    ),
+    ...(isMissing.includes(true) && { itemsTotalEgp: null, depositEgp: null }),
+  };
+}
+
 /** Suggests 1,320 and 990 EGP, or 1,155 for the dress at a 30% limit. */
 function preview({ body }: Call): PricePreview {
   const { items, discountLimitPercent } = body as ConfirmPrice;
@@ -130,7 +160,7 @@ describe('Setting the price of an order', () => {
     expect(await button('Confirm price')).toBeDisabled();
   });
 
-  it('corrects a price that the customer typed wrong', async () => {
+  it('corrects a SHEIN price that was typed wrong', async () => {
     const { changes } = openForm();
     await screen.findByText('2,310 EGP');
     const dress = within(screen.getByRole('group', { name: 'Item 1' }));
@@ -142,9 +172,95 @@ describe('Setting the price of an order', () => {
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toMatchObject({
       items: [
-        { id: 11, originalPriceAed: '80', discountedPriceAed: '50.00' },
+        { id: 11, originalPriceAed: '80', discountedPriceAed: '50' },
         { id: 12 },
       ],
+    });
+  });
+
+  describe('when SHEIN’s prices are not typed yet', () => {
+    const openUnpriced = () =>
+      open(unpricedOrder(), {
+        [PREVIEW]: unpricedPreview,
+        [CONFIRM]: pricedOrder(),
+      });
+    const item = (number: number) =>
+      within(screen.getByRole('group', { name: `Item ${number}` }));
+    const typeAed = (number: number, original: string, discounted = '') =>
+      userEvent
+        .type(item(number).getByLabelText('Original price in AED'), original)
+        .then(() =>
+          discounted
+            ? userEvent.type(
+                item(number).getByLabelText('Price after discount in AED'),
+                discounted,
+              )
+            : undefined,
+        );
+
+    it('asks for them, and suggests each price once its item has one', async () => {
+      const { changes } = openUnpriced();
+      const confirmButton = await button('Confirm price');
+      expect(price(1)).toHaveValue('');
+      expect(confirmButton).toBeDisabled();
+
+      await typeAed(1, '100', '50');
+      await waitFor(() => expect(price(1)).toHaveValue('1320'));
+      expect(price(2)).toHaveValue('');
+      expect(confirmButton).toBeDisabled();
+
+      await typeAed(2, '60');
+      expect(await screen.findByText('2,310 EGP')).toBeVisible();
+      await confirm();
+      await waitFor(() => expect(changes).toHaveLength(1));
+      expect(changes[0].body).toEqual({
+        items: [
+          {
+            id: 11,
+            isHeavy: false,
+            originalPriceAed: '100',
+            discountedPriceAed: '50',
+          },
+          {
+            id: 12,
+            isHeavy: false,
+            originalPriceAed: '60',
+            discountedPriceAed: '60',
+          },
+        ],
+        discountLimitPercent: '20',
+      });
+    });
+
+    it('still suggests a price for an item already marked heavy', async () => {
+      openUnpriced();
+      await button('Confirm price');
+      await userEvent.click(heavy(2));
+      await typeAed(2, '60');
+      await waitFor(() => expect(price(2)).toHaveValue('990'));
+      expect(heavy(2)).toBeChecked();
+    });
+
+    it('takes the suggestion away with the price it came from', async () => {
+      openUnpriced();
+      await button('Confirm price');
+      await typeAed(1, '100');
+      await waitFor(() => expect(price(1)).toHaveValue('1320'));
+      await userEvent.clear(item(1).getByLabelText('Original price in AED'));
+      await waitFor(() => expect(price(1)).toHaveValue(''));
+    });
+
+    it('says when the discounted price is above the original', async () => {
+      openUnpriced();
+      await button('Confirm price');
+      await typeAed(1, '100', '101');
+      expect(item(1).getByText(/must not be more/)).toBeVisible();
+    });
+
+    it('shows no AED price in the list of items', async () => {
+      openUnpriced();
+      const list = within(await screen.findByRole('region', { name: 'Items' }));
+      expect(list.getAllByText('No price yet')).toHaveLength(2);
     });
   });
 

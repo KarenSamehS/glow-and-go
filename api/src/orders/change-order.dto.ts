@@ -10,13 +10,16 @@ import {
   IsOptional,
   Max,
   Min,
+  registerDecorator,
   ValidateIf,
   ValidateNested,
+  type ValidationArguments,
 } from 'class-validator';
 import { IsDecimalText } from '../common/is-decimal-text';
 import { IsId } from '../common/is-id';
 import { IsShortText } from '../common/is-short-text';
 import { MayBeLeftOut } from '../common/may-be-left-out';
+import { Decimal } from '../common/money';
 import { IsEgyptianMobile } from '../common/phone';
 import {
   City,
@@ -24,17 +27,36 @@ import {
   OrderStatus,
   RemovedReason,
 } from '../generated/prisma/enums';
-import {
-  IsNotAboveOriginalPrice,
-  ItemDetailsDto,
-  MAX_ITEMS,
-  MAX_PRICE_AED,
-  MAX_QUANTITY,
-} from './create-order.dto';
+import { ItemDetailsDto, MAX_ITEMS, MAX_QUANTITY } from './create-order.dto';
 import { IsSheinLink } from './is-shein-link';
 
 // Far above any real price, to catch typing mistakes.
+const MAX_PRICE_AED = '9999.99';
 const MAX_PRICE_EGP = '999999';
+
+/** A discounted price above the original one is a typing mistake. */
+function IsNotAboveOriginalPrice(): PropertyDecorator {
+  return (target, property) =>
+    registerDecorator({
+      name: 'isNotAboveOriginalPrice',
+      target: target.constructor,
+      propertyName: property as string,
+      validator: {
+        validate(value: unknown, args?: ValidationArguments) {
+          const { originalPriceAed } = args?.object as {
+            originalPriceAed: string;
+          };
+          try {
+            return new Decimal(value as string).lte(originalPriceAed);
+          } catch {
+            return true; // Not numbers: IsDecimalText already refuses them.
+          }
+        },
+        defaultMessage: () =>
+          'discountedPriceAed must not be above originalPriceAed',
+      },
+    });
+}
 
 export class OrderItemParamsDto {
   @IsId()
@@ -96,6 +118,21 @@ export class CartItemDto extends ItemDetailsDto {
   @IsShortText({ max: 200 })
   description: string;
 
+  /**
+   * SHEIN's price in AED for one piece, before any discount or coupon.
+   * @example '100'
+   */
+  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
+  originalPriceAed: string;
+
+  /**
+   * SHEIN's discounted price. The same as the original when there is no discount.
+   * @example '50'
+   */
+  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
+  @IsNotAboveOriginalPrice()
+  discountedPriceAed: string;
+
   /** The item's own link, if there is one. Without it the cart's is shown. */
   @MayBeLeftOut()
   @IsSheinLink()
@@ -120,7 +157,10 @@ export class ConfirmItemPriceDto {
   @IsBoolean()
   isHeavy: boolean;
 
-  /** SHEIN's price, if the customer typed it wrong. Send both prices or none. */
+  /**
+   * SHEIN's price. Required the first time, because the customer sends none.
+   * Left out, the saved one stays. Send both prices or none.
+   */
   @ValidateIf(
     (item: ConfirmItemPriceDto) =>
       item.originalPriceAed !== undefined ||
@@ -182,18 +222,25 @@ export class ConfirmPriceDto {
 
 export class PreviewedItemDto {
   id: number;
-  /** What one piece costs if its price is not typed by hand. */
-  suggestedUnitPriceEgp: string;
-  /** For all the pieces that were not taken off, with any typed price. */
-  lineTotalEgp: string;
+  /**
+   * What one piece costs if its price is not typed by hand. Null without
+   * SHEIN's price.
+   */
+  suggestedUnitPriceEgp: string | null;
+  /**
+   * For all the pieces that were not taken off, with any typed price. Null
+   * without SHEIN's price.
+   */
+  lineTotalEgp: string | null;
 }
 
 export class PricePreviewDto {
   /** The rate that confirming now would use. */
   aedToEgp: string;
   items: PreviewedItemDto[];
-  itemsTotalEgp: string;
-  depositEgp: string;
+  /** This and the deposit are null until every item has SHEIN's price. */
+  itemsTotalEgp: string | null;
+  depositEgp: string | null;
 }
 
 export class ChangeStatusDto {

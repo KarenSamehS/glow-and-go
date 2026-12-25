@@ -9,49 +9,20 @@ import {
   IsOptional,
   Max,
   Min,
-  registerDecorator,
   ValidateBy,
   ValidateIf,
   ValidateNested,
-  type ValidationArguments,
 } from 'class-validator';
-import { IsDecimalText } from '../common/is-decimal-text';
 import { IsShortText } from '../common/is-short-text';
 import { MayBeLeftOut } from '../common/may-be-left-out';
-import { Decimal } from '../common/money';
 import { IsEgyptianMobile } from '../common/phone';
 import { City } from '../generated/prisma/enums';
 import { IsSheinLink } from './is-shein-link';
 
-// Far above any real order. Together with the limit on the exchange rate, they
-// keep every total inside what the database can store.
-export const MAX_PRICE_AED = '9999.99';
+// Far above any real order. Together with the limits on the exchange rate and on
+// SHEIN's prices, they keep every total inside what the database can store.
 export const MAX_QUANTITY = 99;
 export const MAX_ITEMS = 50;
-
-/** A discounted price above the original one is a typing mistake. */
-export function IsNotAboveOriginalPrice(): PropertyDecorator {
-  return (target, property) =>
-    registerDecorator({
-      name: 'isNotAboveOriginalPrice',
-      target: target.constructor,
-      propertyName: property as string,
-      validator: {
-        validate(value: unknown, args?: ValidationArguments) {
-          const { originalPriceAed } = args?.object as {
-            originalPriceAed: string;
-          };
-          try {
-            return new Decimal(value as string).lte(originalPriceAed);
-          } catch {
-            return true; // Not numbers: IsDecimalText already refuses them.
-          }
-        },
-        defaultMessage: () =>
-          'discountedPriceAed must not be above originalPriceAed',
-      },
-    });
-}
 
 /** With both, nobody could tell whether the items are also in the cart. */
 function IsInsteadOfItems(): PropertyDecorator {
@@ -65,7 +36,7 @@ function IsInsteadOfItems(): PropertyDecorator {
   });
 }
 
-/** What an item is ordered with, whoever types it. */
+/** What an item is ordered with, whoever types it. Customers send no prices. */
 export class ItemDetailsDto {
   /** @example 'M' */
   @IsOptional()
@@ -76,21 +47,6 @@ export class ItemDetailsDto {
   @IsOptional()
   @IsShortText({ max: 50 })
   color?: string;
-
-  /**
-   * SHEIN's price in AED for one piece, before any discount or coupon.
-   * @example '100'
-   */
-  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
-  originalPriceAed: string;
-
-  /**
-   * SHEIN's discounted price. The same as the original when there is no discount.
-   * @example '50'
-   */
-  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
-  @IsNotAboveOriginalPrice()
-  discountedPriceAed: string;
 
   /** @example 1 */
   @IsInt()

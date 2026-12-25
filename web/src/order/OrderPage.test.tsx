@@ -56,7 +56,6 @@ const choose = (kind: 'Single items' | 'A SHEIN cart') =>
 async function fillIn() {
   await choose('Single items');
   await userEvent.type(field('SHEIN link'), 'https://ar.shein.com/x.html');
-  await userEvent.type(field('Original price in AED'), '100');
   await fillInDetails();
 }
 
@@ -199,12 +198,14 @@ describe('The order page', () => {
     expect(field('Name')).toHaveValue('');
   });
 
-  it('shows no price and asks nothing about delivery', async () => {
+  it('shows and asks for no price, and nothing about delivery', async () => {
     fakeApi();
     open();
     await fillIn();
     expect(await screen.findByText(/30% deposit/)).toBeVisible();
     expect(screen.getByText("We'll confirm the price")).toBeVisible();
+    expect(screen.queryByLabelText(/price/i)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('AED');
     expect(document.body).not.toHaveTextContent('EGP ');
     expect(document.body).not.toHaveTextContent(/[0-9] EGP/);
     expect(screen.queryByLabelText('Address')).not.toBeInTheDocument();

@@ -14,14 +14,15 @@ number=$(call "$api/orders" -H "$json" -H "Idempotency-Key: $(cat /proc/sys/kern
   "contactName": "Test Customer", "contactPhone": "01012345678",
   "city": "alexandria",
   "items": [{ "sheinUrl": "https://ar.shein.com/dress-p-1.html",
-    "originalPriceAed": "100", "discountedPriceAed": "50", "quantity": 1 }]
+    "quantity": 1 }]
 }' | jq -er .orderNumber)
 order=$(call "$api/admin/orders" -H "$admin" |
   jq -er --arg number "$number" '.orders[] | select(.orderNumber == $number) | .id')
 
 item=$(call "$api/admin/orders/$order" -H "$admin" | jq -er '.items[0].id')
 call "$api/admin/orders/$order/confirm-price" -H "$admin" -H "$json" \
-  -d "{\"items\":[{\"id\":$item,\"isHeavy\":false}]}" |
+  -d "{\"items\":[{\"id\":$item,\"isHeavy\":false,
+        \"originalPriceAed\":\"100\",\"discountedPriceAed\":\"50\"}]}" |
   jq -e '.price.depositEgp == "396.00"'
 
 # The smallest PNG there is: one see-through dot.
