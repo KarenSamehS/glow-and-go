@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
@@ -96,7 +97,9 @@ describe('Placing and tracking orders (e2e)', () => {
     visitors++;
     return `10.0.${Math.floor(visitors / 250)}.${(visitors % 250) + 1}`;
   }
-  const place = (body: object) => post('/orders', body);
+  /** Every order has a new key, unless the test repeats one. */
+  const place = (body: object, key: string = randomUUID()) =>
+    post('/orders', body).set('Idempotency-Key', key);
   const track = (body: object) => post('/orders/track', body);
 
   async function placeOrder(body: object = ORDER): Promise<string> {
@@ -227,6 +230,60 @@ describe('Placing and tracking orders (e2e)', () => {
       await place(ORDER).expect(500);
       expect(spy).toHaveBeenCalledTimes(5);
       expect(await prisma.order.count()).toBe(before);
+    });
+
+    describe('sent twice', () => {
+      const count = () => prisma.order.count();
+
+      it('returns the first order and saves nothing more', async () => {
+        const key = randomUUID();
+        const first = await place(ORDER, key).expect(201);
+        const before = await count();
+        await place(ORDER, key).expect(201, first.body as object);
+        await place(ORDER, key.toUpperCase()).expect(201, first.body as object);
+        expect(await count()).toBe(before);
+      });
+
+      it('makes one order when ten arrive at the same moment', async () => {
+        const key = randomUUID();
+        const before = await count();
+        const responses = await Promise.all(
+          Array.from({ length: 10 }, () => place(ORDER, key)),
+        );
+        expect(responses.map((response) => response.status)).toEqual(
+          Array(10).fill(201),
+        );
+        const numbers = responses.map(
+          (response) => (response.body as { orderNumber: string }).orderNumber,
+        );
+        expect(new Set(numbers).size).toBe(1);
+        expect(await count()).toBe(before + 1);
+      });
+
+      it('makes two orders with two keys, even if they are the same', async () => {
+        expect(await placeOrder()).not.toBe(await placeOrder());
+      });
+
+      it('refuses a key that was used for a different order', async () => {
+        const key = randomUUID();
+        await place(ORDER, key).expect(201);
+        const before = await count();
+        await place({ ...ORDER, items: [DRESS] }, key).expect(422);
+        expect(await count()).toBe(before);
+      });
+
+      it('can use the key again after a request that was refused', async () => {
+        const key = randomUUID();
+        await place({ ...ORDER, items: [] }, key).expect(400);
+        await place(ORDER, key).expect(201);
+      });
+
+      it('refuses a missing key, or one that is not a UUID', async () => {
+        const before = await count();
+        await post('/orders', ORDER).expect(400);
+        await place(ORDER, 'order-1').expect(400);
+        expect(await count()).toBe(before);
+      });
     });
 
     const without = (field: keyof typeof ORDER) => ({

@@ -78,6 +78,7 @@ The exchange rate is read and set at `/api/v1/admin/exchange-rates`, after [logg
 
 To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, then **Try it out** and **Execute**. The example is filled in. Put the order number you get, and the same phone, into `POST /api/v1/orders/track`.
 
+- **Sending twice** makes one order. Each order needs an `Idempotency-Key` header, a random UUID that the page makes when the form opens and sends again if it repeats the request. The same key returns the first order; the same key with different contents is refused with `422`. To place a second order in Swagger, change the key.
 - **Order numbers** are random, such as `GG-7K4M2Q`, without characters that look alike.
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
 - **Links** must be https links on `shein.com` or its subdomains. **This list still needs checking against real links shared from the SHEIN app.** To change it, edit `api/src/orders/is-shein-link.ts`.

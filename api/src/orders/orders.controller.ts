@@ -5,6 +5,7 @@ import {
 } from '@nestjs/swagger';
 import { minutes, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
+import { ApiIdempotencyKey, IdempotencyKey } from './idempotency-key';
 import { OrdersService } from './orders.service';
 import { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
 
@@ -19,8 +20,12 @@ export class OrdersController {
   /** Sends an order request and returns its order number. */
   @Post()
   @Throttle({ default: { limit: 10, ttl: minutes(10) } })
-  create(@Body() body: CreateOrderDto): Promise<CreatedOrderDto> {
-    return this.orders.create(body);
+  @ApiIdempotencyKey()
+  create(
+    @IdempotencyKey() idempotencyKey: string,
+    @Body() body: CreateOrderDto,
+  ): Promise<CreatedOrderDto> {
+    return this.orders.create(body, idempotencyKey);
   }
 
   /** Shows an order's status, amounts and any payment due. */
