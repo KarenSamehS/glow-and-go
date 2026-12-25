@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** week 7 of 10 done. Customers can open the site and place an order. Through the API, customers can also track the order, pay and choose delivery, and the owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next are the pages for tracking and paying, and the owner's dashboard.
+**Status:** week 7 of 10 done. Customers can open the site and place an order. Through the API, customers can also track the order, pay and choose delivery, and the owner can log in, confirm prices, group orders into batches, track what each batch cost and earned, check InstaPay payments, record refunds and move orders along to delivery. Next are the pages for tracking and paying, and the owner's dashboard.
 
 ## What is in here
 
@@ -12,7 +12,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/prisma/`              | The database tables, migrations and starting data      |
 | `api/src/pricing/`         | Every price calculation, in one place                  |
 | `api/src/orders/`          | Placing, tracking, pricing and moving orders along     |
-| `api/src/batches/`         | Batches and the SHEIN shopping list                    |
+| `api/src/batches/`         | Batches, the SHEIN shopping list, costs and profit     |
 | `api/src/payments/`        | InstaPay payments, screenshots and refunds             |
 | `api/src/alerts/`          | Emails to the owner, sent in the background            |
 | `api/src/auth/`            | The admin login                                        |
@@ -139,6 +139,29 @@ Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two cl
 ### Settings
 
 `GET` and `PUT /admin/settings` read and save the deposit, the discount limit, the hours to pay, the delivery fees and the InstaPay address. A change applies from then on; prices that are already confirmed stay the same. `GET /settings/public` gives the site the only parts visitors need: the deposit, the hours to pay and the date of the next batch.
+
+## Batch costs and profit
+
+For the owner only. Customers never see any of it.
+
+**Profit = prices told to customers − (AED paid × that SHEIN order's rate) − weight charges.** `api/src/batches/batch-profit.ts` works it out each time it is read, so it is never saved and cannot go out of date.
+
+| To do this, under `/admin/batches/:id`                      | Endpoint                                 |
+| ----------------------------------------------------------- | ---------------------------------------- |
+| See every item with its link and prices, and the profit     | `GET /profit`                            |
+| Add a SHEIN order, with its rate now or later               | `POST /shein-orders`                     |
+| Change its rate or name, or delete it once it is empty      | `PATCH`, `DELETE /shein-orders/:id`      |
+| Put items in it, type what was paid for them, or both       | `POST /shein-orders/:id/items`           |
+| Take an item out                                            | `DELETE /shein-orders/:id/items/:itemId` |
+| Add a weight charge. A batch can have many, and they add up | `POST /weight-charges`                   |
+| Correct or delete a weight charge                           | `PATCH`, `DELETE /weight-charges/:id`    |
+
+- **The paid price** is for all the pieces of an item together, not for one piece.
+- **The rate** is what 1 AED cost that day. It is separate from the exchange rate that customers are priced at.
+- **Not final:** `isFinal` stays false while an item is not in a SHEIN order, or a paid price or rate is missing. `missing` counts them. The app cannot know whether another weight charge is coming, so that does not hold it back.
+- **Only items whose deposit is paid** can go in a SHEIN order. An order cannot leave its batch while its items are in one.
+- **Out-of-stock and refunded pieces** do not count as sales. What was paid for them still counts as a cost, so if SHEIN gives the money back, lower the paid price.
+- **Delivery fees** are left out.
 
 ## Payments
 

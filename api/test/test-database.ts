@@ -27,6 +27,7 @@ export async function createTestDatabase(
     | 'admin_orders'
     | 'order_changes'
     | 'batches'
+    | 'batch_costs'
     | 'payments'
     | 'alerts'
     | 'settings',
