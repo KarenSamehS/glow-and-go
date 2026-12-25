@@ -106,6 +106,23 @@ describe('Email alerts (e2e)', () => {
     });
   });
 
+  it('asks Karen to enter the items of a cart', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        contactName: NAME,
+        contactPhone: PHONE,
+        city: 'alexandria',
+        cartUrl: 'https://onelink.shein.com/65/cart',
+      })
+      .expect(201);
+    await wake();
+    expect(sender.sent).toHaveLength(1);
+    expect(sender.sent[0].text).toContain('Enter its items');
+    expect(sender.sent[0].text).not.toMatch(/pieces|EGP/);
+  });
+
   it('tells Karen about a payment to check, once', async () => {
     const order = await orderMaker(prisma, () => rateId).priced();
     for (let i = 0; i < 2; i++) {

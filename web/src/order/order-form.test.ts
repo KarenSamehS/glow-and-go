@@ -75,6 +75,7 @@ describe('rules', () => {
 describe('toOrderRequest', () => {
   const values: OrderValues = {
     ...emptyOrder(),
+    sending: 'items',
     items: [
       { ...newItem(), sheinUrl: ' https://shein.com/x ', originalPrice: '50' },
     ],
@@ -90,7 +91,7 @@ describe('toOrderRequest', () => {
       contactPhone: '01012345678',
       city: 'cairo',
     });
-    expect(items[0]).toMatchObject({
+    expect(items?.[0]).toMatchObject({
       sheinUrl: 'https://shein.com/x',
       size: undefined,
       quantity: 1,

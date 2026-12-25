@@ -6,7 +6,9 @@ export interface OrderRequest {
   contactName: string;
   contactPhone: string;
   city: City;
-  items: {
+  /** Sent instead of items, never with them. */
+  cartUrl?: string;
+  items?: {
     sheinUrl: string;
     size?: string;
     color?: string;

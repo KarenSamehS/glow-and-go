@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { assignBatch } from './assign-batch';
 import type {
+  CartItemDto,
   ChangeOrderDto,
   ChangeStatusDto,
   ConfirmItemPriceDto,
@@ -80,6 +81,69 @@ export class ChangeOrdersService {
   }
 
   /**
+   * Saves the items Karen found in the customer's SHEIN cart, in place of the
+   * ones saved before.
+   *
+   * A price that was already confirmed was for the old list. So it is taken
+   * back, and the customer cannot pay until Karen confirms the new one.
+   */
+  async saveCartItems(
+    id: number,
+    items: CartItemDto[],
+    adminId: number,
+  ): Promise<void> {
+    const currentRate = await this.exchangeRates.getCurrent();
+    await this.prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, id);
+      if (order.cartUrl === null) {
+        throw new ConflictException('This order was not sent as a cart.');
+      }
+      checkPriceCanChange(order);
+
+      // The same rate that confirming the price would use.
+      const rate = isQuoteExpired(order, new Date())
+        ? currentRate
+        : await tx.exchangeRate.findUniqueOrThrow({
+            where: { id: order.exchangeRateId },
+          });
+      await tx.orderItem.deleteMany({ where: { orderId: id } });
+      await tx.order.update({
+        where: { id },
+        data: {
+          items: {
+            create: items.map((item) => ({
+              source: 'shein_link' as const,
+              description: item.description,
+              sheinUrl: item.sheinUrl,
+              size: item.size,
+              color: item.color,
+              quantity: item.quantity,
+              originalPriceAed: item.originalPriceAed,
+              discountedPriceAed: item.discountedPriceAed,
+            })),
+          },
+          exchangeRateId: rate.id,
+          estimatedItemsEgp: this.pricing.suggestedItemsTotal(items, {
+            discountLimitPercent: order.discountLimitPercent,
+            aedToEgp: rate.aedToEgp,
+          }),
+          itemsTotalEgp: null,
+          totalEgp: null,
+          depositEgp: null,
+          quotedAt: null,
+          quoteExpiresAt: null,
+        },
+      });
+      if (order.status === 'quoted') {
+        await changeStatus(tx, order, 'requested', {
+          adminId,
+          note: 'The items of the cart were changed.',
+        });
+      }
+    });
+  }
+
+  /**
    * Sets the final price and starts the time to pay the deposit.
    *
    * The order keeps the exchange rate it already has, unless its last quote
@@ -97,15 +161,9 @@ export class ChangeOrdersService {
     ]);
     await this.prisma.$transaction(async (tx) => {
       const order = await lockOrder(tx, id);
-      if (order.status !== 'requested' && order.status !== 'quoted') {
-        throw new ConflictException(
-          'The price can be confirmed only before the deposit is paid.',
-        );
-      }
-      if (order.payments.some(({ status }) => status !== 'rejected')) {
-        throw new ConflictException(
-          'The customer already sent a payment for this price.',
-        );
+      checkPriceCanChange(order);
+      if (order.items.length === 0) {
+        throw new ConflictException('Enter the items of the cart first.');
       }
       if (order.items.every((item) => item.removedQuantity === item.quantity)) {
         throw new ConflictException('Every item was taken off this order.');
@@ -289,6 +347,20 @@ export class ChangeOrdersService {
       const { paidEgp } = getOrderAmounts(order, this.pricing, new Date());
       await markDepositPaid(tx, { ...order, depositEgp, paidEgp }, adminId);
     });
+  }
+}
+
+/** Once the customer has sent money for a price, it stays as it is. */
+function checkPriceCanChange(order: LockedOrder): void {
+  if (order.status !== 'requested' && order.status !== 'quoted') {
+    throw new ConflictException(
+      'Items and prices can change only before the deposit is paid.',
+    );
+  }
+  if (order.payments.some(({ status }) => status !== 'rejected')) {
+    throw new ConflictException(
+      'The customer already sent a payment for this price.',
+    );
   }
 }
 

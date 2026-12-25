@@ -16,6 +16,9 @@ export interface OrderItemValues {
 }
 
 export interface OrderValues {
+  /** Empty until chosen. Only the fields of this choice are shown and sent. */
+  sending: 'cart' | 'items' | '';
+  cartUrl: string;
   items: OrderItemValues[];
   name: string;
   phone: string;
@@ -36,6 +39,8 @@ export function newItem(): OrderItemValues {
 
 export function emptyOrder(): OrderValues {
   return {
+    sending: '',
+    cartUrl: '',
     items: [newItem()],
     name: '',
     phone: '',
@@ -75,6 +80,10 @@ export function readQuantity(typed: string): number | null {
 const PRICE_MESSAGE = 'Type a price in AED, such as 49.90';
 
 export const rules = {
+  sending: (value: string) => value !== '' || 'Choose a cart or single items',
+  cartUrl: (value: string) =>
+    isSheinLink(value.trim()) ||
+    'Paste the link of your cart. It starts with https:// and is on shein.com',
   sheinUrl: (value: string) =>
     isSheinLink(value.trim()) ||
     'Paste the link of one item. It starts with https:// and is on shein.com',
@@ -118,10 +127,16 @@ function isEgyptianMobile(value: string): boolean {
 /** Turns checked values into what the API expects. */
 export function toOrderRequest(values: OrderValues): OrderRequest {
   if (values.city === '') throw new Error('The city was not checked.');
-  return {
+  const customer = {
     contactName: values.name.trim(),
     contactPhone: values.phone.trim(),
     city: values.city,
+  };
+  if (values.sending === 'cart') {
+    return { ...customer, cartUrl: values.cartUrl.trim() };
+  }
+  return {
+    ...customer,
     items: values.items.map((item) => {
       const originalPriceAed = readPrice(item.originalPrice);
       const quantity = readQuantity(item.quantity);

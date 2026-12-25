@@ -247,14 +247,16 @@ function toItemDto({
   toldEgp,
 }: {
   item: OrderItem;
-  order: { orderNumber: string };
+  order: { orderNumber: string; cartUrl: string | null };
   toldEgp: Decimal;
 }): BatchItemDto {
   return {
     id: item.id,
     orderId: item.orderId,
     orderNumber: order.orderNumber,
+    description: item.description,
     sheinUrl: item.sheinUrl,
+    cartUrl: order.cartUrl,
     size: item.size,
     color: item.color,
     quantity: item.quantity,

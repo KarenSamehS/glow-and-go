@@ -74,7 +74,9 @@ export class BatchesService {
         .map((item) => ({
           orderNumber: order.orderNumber,
           orderStatus: order.status,
+          description: item.description,
           sheinUrl: item.sheinUrl,
+          cartUrl: order.cartUrl,
           size: item.size,
           color: item.color,
           quantity: item.quantity - item.removedQuantity,

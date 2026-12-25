@@ -22,7 +22,10 @@ export function loadDraft(): OrderDraft {
     const saved = JSON.parse(
       sessionStorage.getItem(STORAGE_KEY) ?? 'null',
     ) as OrderDraft | null;
-    if (saved?.idempotencyKey && saved.values.items.length > 0) return saved;
+    if (saved?.idempotencyKey && saved.values.items.length > 0) {
+      // A draft from before the site was updated can miss newer fields.
+      return { ...saved, values: { ...emptyOrder(), ...saved.values } };
+    }
   } catch {
     // Storage is blocked or the text is damaged: start with an empty form.
   }

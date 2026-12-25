@@ -202,10 +202,14 @@ model Order {
   address              String?
   /// Empty until the customer chooses, once the order has arrived.
   deliveryMethod       DeliveryMethod? @map("delivery_method")
+  /// The link of a whole SHEIN cart, if the customer sent that instead of
+  /// single items. The order then has no items until Karen enters them.
+  cartUrl              String?        @map("cart_url")
   batchId              Int?           @map("batch_id")
   exchangeRateId       Int            @map("exchange_rate_id")
   discountLimitPercent Decimal        @map("discount_limit_percent") @db.Decimal(5, 2)
-  /// The suggested items total when the order arrived, for Karen only.
+  /// The suggested items total before Karen changed any price, for Karen only.
+  /// Empty while a cart has no items.
   estimatedItemsEgp    Decimal?       @map("estimated_items_egp") @db.Decimal(12, 2)
 
   /// What a courier costs, if Karen set it for this order. Cairo's depends on
@@ -245,7 +249,10 @@ model OrderItem {
   id                 Int        @id @default(autoincrement())
   orderId            Int        @map("order_id")
   source             ItemSource
+  /// Empty for an item of a cart, unless Karen adds its own link.
   sheinUrl           String?    @map("shein_url")
+  /// What it is, in Karen's words. Only items of a cart have one.
+  description        String?
   size               String?
   color              String?
   quantity           Int

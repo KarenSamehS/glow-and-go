@@ -26,10 +26,12 @@ import {
 } from '../generated/prisma/enums';
 import {
   IsNotAboveOriginalPrice,
+  ItemDetailsDto,
   MAX_ITEMS,
   MAX_PRICE_AED,
   MAX_QUANTITY,
 } from './create-order.dto';
+import { IsSheinLink } from './is-shein-link';
 
 // Far above any real price, to catch typing mistakes.
 const MAX_PRICE_EGP = '999999';
@@ -84,6 +86,30 @@ export class ChangeOrderDto {
   @IsOptional()
   @IsId()
   batchId?: number | null;
+}
+
+export class CartItemDto extends ItemDetailsDto {
+  /**
+   * What the item is. The customer sees it next to its price.
+   * @example 'Pink summer dress'
+   */
+  @IsShortText({ max: 200 })
+  description: string;
+
+  /** The item's own link, if there is one. Without it the cart's is shown. */
+  @MayBeLeftOut()
+  @IsSheinLink()
+  sheinUrl?: string;
+}
+
+export class SaveCartItemsDto {
+  /** Every item of the cart. It replaces the list that was saved before. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_ITEMS)
+  @ValidateNested({ each: true })
+  @Type(() => CartItemDto)
+  items: CartItemDto[];
 }
 
 export class ConfirmItemPriceDto {

@@ -177,7 +177,9 @@ describe('Batches (e2e)', () => {
       ) => ({
         orderNumber,
         orderStatus,
+        description: null,
         sheinUrl: item.sheinUrl,
+        cartUrl: null,
         size: item.size ?? null,
         color: item.color ?? null,
         quantity,

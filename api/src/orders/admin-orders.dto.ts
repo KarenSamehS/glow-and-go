@@ -93,9 +93,13 @@ export class AdminOrderSummaryDto {
   /** Null until the order is put in a batch. */
   batch: OrderBatchDto | null;
 
+  /** The SHEIN cart the customer sent, or null if they sent single items. */
+  cartUrl: string | null;
+
   /**
-   * The suggested price of the items when the order arrived, without delivery
-   * or anything extra for heavy items. Customers never see it.
+   * The suggested price of the items, without delivery or anything extra for
+   * heavy items. Null while a cart still needs its items. Customers never see
+   * it.
    */
   estimatedItemsEgp: string | null;
 
@@ -123,6 +127,11 @@ export class AdminOrderListDto {
 
 export class AdminOrderItemDto {
   id: number;
+
+  /** What it is. Only items that were entered from a cart have one. */
+  description: string | null;
+
+  /** Null for an item of a cart, unless its own link was added. */
   sheinUrl: string | null;
   size: string | null;
   color: string | null;

@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ import {
   ConfirmPriceDto,
   OrderItemParamsDto,
   RemoveItemDto,
+  SaveCartItemsDto,
 } from './change-order.dto';
 import { ChangeOrdersService } from './change-orders.service';
 
@@ -63,6 +65,25 @@ export class AdminOrdersController {
     @Body() body: ChangeOrderDto,
   ): Promise<AdminOrderDto> {
     await this.changes.update(id, body);
+    return this.orders.get(id);
+  }
+
+  /**
+   * Saves the items of an order that was sent as a cart link. If the price was
+   * already confirmed, it has to be confirmed again.
+   */
+  @Put(':id/cart-items')
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'The order was not sent as a cart, the customer already paid, or the order has moved on.',
+  })
+  async saveCartItems(
+    @Param() { id }: OrderIdDto,
+    @Body() { items }: SaveCartItemsDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.saveCartItems(id, items, request.user.id);
     return this.orders.get(id);
   }
 
