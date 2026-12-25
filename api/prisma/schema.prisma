@@ -164,19 +164,25 @@ model Order {
   /// Always saved in one format, so 010... and +2010... match.
   contactPhone         String         @map("contact_phone")
   city                 City
-  /// Required for courier, empty for pickup.
+  /// Required for courier, otherwise empty.
   address              String?
-  deliveryMethod       DeliveryMethod @map("delivery_method")
+  /// Empty until the customer chooses, once the order has arrived.
+  deliveryMethod       DeliveryMethod? @map("delivery_method")
   batchId              Int?           @map("batch_id")
   exchangeRateId       Int            @map("exchange_rate_id")
   discountLimitPercent Decimal        @map("discount_limit_percent") @db.Decimal(5, 2)
-  /// The first estimate the customer saw. It leaves out heavy items, and is
-  /// empty if every item is heavy.
+  /// The suggested items total when the order arrived, for Karen only.
   estimatedItemsEgp    Decimal?       @map("estimated_items_egp") @db.Decimal(12, 2)
+
+  /// What a courier costs, if Karen set it for this order. Cairo's depends on
+  /// the weight, so it is set by hand. Alexandria's comes from the settings.
+  courierFeeEgp  Decimal?  @map("courier_fee_egp") @db.Decimal(12, 2)
+  /// Empty until the customer chooses. 0 for pickup.
+  deliveryFeeEgp Decimal?  @map("delivery_fee_egp") @db.Decimal(12, 2)
 
   // Empty until the price is confirmed.
   itemsTotalEgp  Decimal?  @map("items_total_egp") @db.Decimal(12, 2)
-  deliveryFeeEgp Decimal?  @map("delivery_fee_egp") @db.Decimal(12, 2)
+  /// The items, and the delivery fee once there is one.
   totalEgp       Decimal?  @map("total_egp") @db.Decimal(12, 2)
   depositEgp     Decimal?  @map("deposit_egp") @db.Decimal(12, 2)
   quotedAt       DateTime? @map("quoted_at") @db.Timestamptz(3)
@@ -214,8 +220,8 @@ model OrderItem {
   /// The same as the original price when there is no discount.
   discountedPriceAed Decimal    @map("discounted_price_aed") @db.Decimal(12, 2)
 
-  /// Bags, shoes, coats and so on, as marked by the customer. They get no
-  /// estimate, because Karen sets their price by hand.
+  /// Bags, shoes, coats and so on. Karen marks them when confirming the price,
+  /// and sets their price by hand. Customers are never asked.
   isHeavy            Boolean    @default(false) @map("is_heavy")
 
   // Empty until the price is confirmed.

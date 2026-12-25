@@ -3,7 +3,7 @@ import type { DeliveryMethod, OrderStatus } from '../generated/prisma/enums';
 
 interface OrderFacts {
   status: OrderStatus;
-  deliveryMethod: DeliveryMethod;
+  deliveryMethod: DeliveryMethod | null;
   batchId: number | null;
   balanceEgp: Decimal | null;
   paymentInReview: boolean;
@@ -46,6 +46,10 @@ export function whyCannotMove(
   }
   if (to === 'ordered' && order.batchId === null) {
     return 'Put the order in a batch first.';
+  }
+  const goesOut = to === 'out_for_delivery' || to === 'ready_for_pickup';
+  if (goesOut && order.deliveryMethod === null) {
+    return 'The customer has not chosen delivery or pickup yet.';
   }
   if (to === 'out_for_delivery' && order.deliveryMethod === 'pickup') {
     return 'This order is for pickup.';

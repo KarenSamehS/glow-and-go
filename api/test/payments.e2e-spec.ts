@@ -244,7 +244,6 @@ describe('Payments (e2e)', () => {
       const [sent, confirmed] = await Promise.all([
         submit(order),
         admin('post', `orders/${order.id}/confirm-price`, {
-          deliveryFeeEgp: '70',
           items: [
             { id: dress.id, isHeavy: false },
             { id: bag.id, isHeavy: true, unitPriceEgp: '2000' },
@@ -480,6 +479,7 @@ describe('Payments (e2e)', () => {
           deliveredAt: new Date(),
           deliveryMethod,
           address: deliveryMethod === 'pickup' ? null : 'Street',
+          deliveryFeeEgp: deliveryMethod === 'pickup' ? 0 : 70,
         });
         await prisma.payment.create({ data: payment(order.id) });
         const balance = await prisma.payment.create({

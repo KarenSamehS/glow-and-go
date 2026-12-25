@@ -64,7 +64,6 @@ describe('Changing orders (e2e)', () => {
     type Order = Awaited<ReturnType<typeof orders.requested>>;
     /** Prices the dress and the bag as in the approved design. */
     const price = ({ items: [dress, bag] }: Order) => ({
-      deliveryFeeEgp: '70',
       items: [
         { id: dress.id, isHeavy: false },
         {
@@ -84,11 +83,10 @@ describe('Changing orders (e2e)', () => {
       const body = await bodyOf(confirm(order.id, price(order)).expect(200));
       expect(body).toMatchObject({
         status: 'quoted',
-        hasUnpricedItems: false,
         price: {
           itemsTotalEgp: '2410.00',
-          deliveryFeeEgp: '70.00',
-          totalEgp: '2480.00',
+          deliveryFeeEgp: null,
+          totalEgp: '2410.00',
           depositEgp: '723.00',
         },
         items: [
@@ -138,7 +136,6 @@ describe('Changing orders (e2e)', () => {
       const [dress, bag] = order.items;
       const body = await bodyOf(
         confirm(order.id, {
-          deliveryFeeEgp: '70',
           items: [
             { id: dress.id, isHeavy: true, unitPriceEgp: '1500' },
             {
@@ -164,21 +161,16 @@ describe('Changing orders (e2e)', () => {
       });
     });
 
-    it('changes the delivery together with the price', async () => {
-      const order = await orders.priced();
-      const body = await bodyOf(
-        confirm(order.id, {
-          ...price(order),
-          deliveryFeeEgp: '0',
-          delivery: { city: 'cairo', deliveryMethod: 'pickup' },
-        }).expect(200),
-      );
-      expect(body).toMatchObject({
-        city: 'cairo',
-        deliveryMethod: 'pickup',
-        address: null,
-        price: { totalEgp: '2410.00' },
-      });
+    const suggested = async (id: number) => {
+      const { items } = (await bodyOf(send('get', String(id)).expect(200))) as {
+        items: { suggestedUnitPriceEgp: string | null }[];
+      };
+      return items.map((item) => item.suggestedUnitPriceEgp);
+    };
+
+    it('suggests no price once the deposit is paid', async () => {
+      const order = await orders.priced({ status: 'deposit_paid' });
+      expect(await suggested(order.id)).toEqual([null, null]);
     });
 
     it('keeps the saved rate, but prices an expired quote at today’s', async () => {
@@ -189,6 +181,9 @@ describe('Changing orders (e2e)', () => {
       await prisma.exchangeRate.create({
         data: { aedToEgp: '20', setById: adminId },
       });
+      // What Karen is shown is what confirming then saves.
+      expect(await suggested(open.id)).toEqual(['1320.00', '990.00']);
+      expect(await suggested(expired.id)).toEqual(['1600.00', '1200.00']);
       const first = await confirm(open.id, price(open)).expect(200);
       expect(first.body).toMatchObject({
         aedToEgp: '16.5',
@@ -225,15 +220,11 @@ describe('Changing orders (e2e)', () => {
         where: { id: sent.id },
         data: { status: 'confirmed', confirmedEgp: '700' },
       });
-      await confirm(order.id, { ...price(order), deliveryFeeEgp: '1' }).expect(
-        409,
-      );
+      await confirm(order.id, price(order)).expect(409);
       await prisma.payment.update({
         where: { id: sent.id },
         data: { status: 'rejected', confirmedEgp: null },
       });
-      const body = await bodyOf(send('get', `${order.id}`).expect(200));
-      expect(body).toMatchObject({ price: { deliveryFeeEgp: '70.00' } });
       await confirm(order.id, price(order)).expect(200);
     });
 
@@ -248,14 +239,14 @@ describe('Changing orders (e2e)', () => {
     it('needs every item of the order, once', async () => {
       const order = await orders.requested();
       const other = await orders.requested();
-      const { items, deliveryFeeEgp } = price(order);
+      const { items } = price(order);
       for (const wrong of [
         [items[0]],
         [items[0], items[0]],
         [...items, items[1]],
         [...items, price(other).items[1]],
       ]) {
-        await confirm(order.id, { deliveryFeeEgp, items: wrong }).expect(400);
+        await confirm(order.id, { items: wrong }).expect(400);
       }
       expect(await history(order.id)).toHaveLength(1);
     });
@@ -284,20 +275,11 @@ describe('Changing orders (e2e)', () => {
     });
 
     it.each([
-      ['a missing fee', { deliveryFeeEgp: undefined }],
-      ['a negative fee', { deliveryFeeEgp: '-1' }],
+      ['a delivery fee, which comes later', { deliveryFeeEgp: '70' }],
       ['a discount limit above 100', { discountLimitPercent: '101' }],
       ['an empty discount limit', { discountLimitPercent: null }],
-      ['a fee for pickup', { delivery: { deliveryMethod: 'pickup' } }],
-      [
-        'a courier without an address',
-        { delivery: { city: 'cairo', deliveryMethod: 'courier' } },
-      ],
     ])('refuses %s', async (_name, change) => {
-      const order = await orders.requested({
-        deliveryMethod: 'pickup',
-        address: null,
-      });
+      const order = await orders.requested();
       await confirm(order.id, { ...price(order), ...change }).expect(400);
     });
 
@@ -332,32 +314,76 @@ describe('Changing orders (e2e)', () => {
       });
     });
 
-    it('changes the delivery before the price is confirmed, not after', async () => {
-      const pickup = { deliveryMethod: 'pickup' };
-      const requested = await orders.requested();
-      const body = await bodyOf(send('patch', `${requested.id}`, pickup));
-      expect(body).toMatchObject({ deliveryMethod: 'pickup', address: null });
+    /** Priced and arrived, with delivery or pickup still to choose. */
+    const arrived = (city: 'alexandria' | 'cairo') =>
+      orders.priced({
+        status: 'arrived',
+        city,
+        deliveryMethod: null,
+        address: null,
+        deliveryFeeEgp: null,
+        totalEgp: '2410',
+      });
+    const courier = { deliveryMethod: 'courier', address: 'Street' };
+    const patch = (id: number, change: object) =>
+      send('patch', `${id}`, change);
 
-      const priced = await orders.priced();
-      const refused = await send('patch', `${priced.id}`, pickup).expect(409);
-      expect(message(refused)).toMatch(/confirm the price/i);
-      await send('patch', `${priced.id}`, { city: 'cairo' }).expect(409);
-      // Sending what is already saved changes nothing, so it is fine.
-      await send('patch', `${priced.id}`, { city: 'alexandria' }).expect(200);
+    it('sets a fee for Cairo, and then delivery with it', async () => {
+      const { id } = await arrived('cairo');
+      const early = await patch(id, courier).expect(409);
+      expect(message(early)).toMatch(/fee is not set/);
+      expect((await patch(id, { courierFeeEgp: '190' })).body).toMatchObject({
+        courierFeeEgp: '190.00',
+        price: { deliveryFeeEgp: null, totalEgp: '2410.00' },
+      });
+      expect((await patch(id, courier)).body).toMatchObject({
+        ...courier,
+        price: { deliveryFeeEgp: '190.00', totalEgp: '2600.00' },
+      });
+      // Corrected after the choice, the fee changes the total too.
+      expect((await patch(id, { courierFeeEgp: '140' })).body).toMatchObject({
+        price: { deliveryFeeEgp: '140.00', totalEgp: '2550.00' },
+      });
+    });
+
+    it('clears the choice and the fee when the city changes', async () => {
+      const { id } = await arrived('cairo');
+      await patch(id, { ...courier, courierFeeEgp: '190' }).expect(200);
+      expect((await patch(id, { city: 'alexandria' })).body).toMatchObject({
+        city: 'alexandria',
+        deliveryMethod: null,
+        address: null,
+        courierFeeEgp: null,
+        price: { deliveryFeeEgp: null, totalEgp: '2410.00' },
+      });
     });
 
     it('keeps an address exactly when a courier needs one', async () => {
-      const pickup = await orders.requested({
-        deliveryMethod: 'pickup',
-        address: null,
+      const { id } = await arrived('alexandria');
+      await patch(id, { deliveryMethod: 'courier' }).expect(400);
+      await patch(id, { address: 'Street' }).expect(400);
+      await patch(id, courier).expect(200);
+      expect(
+        (await patch(id, { deliveryMethod: 'pickup' })).body,
+      ).toMatchObject({ address: null, price: { deliveryFeeEgp: '0.00' } });
+    });
+
+    it('chooses nothing before the order has arrived', async () => {
+      const { id } = await orders.requested();
+      await patch(id, { deliveryMethod: 'pickup' }).expect(409);
+      await patch(id, { city: 'cairo' }).expect(200);
+    });
+
+    it('settles the delivery once the order goes out', async () => {
+      const { id } = await orders.priced({ status: 'out_for_delivery' });
+      await patch(id, { deliveryMethod: 'pickup' }).expect(409);
+      await patch(id, { city: 'cairo' }).expect(409);
+      await patch(id, { courierFeeEgp: '1' }).expect(409);
+      // A better address changes no money.
+      expect((await patch(id, { address: 'New' })).body).toMatchObject({
+        address: 'New',
+        price: { totalEgp: '2480.00' },
       });
-      const courier = { deliveryMethod: 'courier' };
-      await send('patch', `${pickup.id}`, courier).expect(400);
-      await send('patch', `${pickup.id}`, { address: 'Street' }).expect(400);
-      await send('patch', `${pickup.id}`, {
-        ...courier,
-        address: 'Street',
-      }).expect(200);
     });
 
     it('keeps the batch once SHEIN has the order', async () => {
@@ -381,6 +407,8 @@ describe('Changing orders (e2e)', () => {
       { contactPhone: '123' },
       { address: null },
       { city: 'giza' },
+      { courierFeeEgp: '-1' },
+      { courierFeeEgp: '140.50' },
       { batchId: 'January' },
       { status: 'delivered' },
     ])('refuses %j', async (body) => {

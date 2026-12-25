@@ -17,7 +17,7 @@ export interface ItemPrice {
 }
 
 /**
- * Every price calculation in the app, for estimates and confirmed prices.
+ * Every price calculation in the app, for suggested and confirmed prices.
  *
  * It only does sums. The caller passes in the rate and the settings, so an
  * order is always priced at its own saved rate, not today's.

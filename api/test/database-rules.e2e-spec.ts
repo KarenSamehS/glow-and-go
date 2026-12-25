@@ -31,8 +31,6 @@ describe('Database rules (e2e)', () => {
         contactName: 'Test Customer',
         contactPhone: '+201000000000',
         city: 'alexandria',
-        address: '1 Test Street',
-        deliveryMethod: 'courier',
         exchangeRateId: rateId,
         discountLimitPercent: '20',
         estimatedItemsEgp: '1320',
@@ -119,6 +117,7 @@ describe('Database rules (e2e)', () => {
       'deliveryFeeEgp',
       'totalEgp',
       'depositEgp',
+      'courierFeeEgp',
       'discountLimitPercent',
     ])('refuses a negative %s on an order', async (field) => {
       await expect(createOrder({ [field]: '-0.01' })).rejects.toThrow(
@@ -205,16 +204,32 @@ describe('Database rules (e2e)', () => {
   });
 
   describe('Orders', () => {
-    it('needs an address for courier, and none for pickup', async () => {
-      await expect(createOrder({ address: null })).rejects.toThrow(
-        /orders_address_check/,
-      );
-      await expect(createOrder({ deliveryMethod: 'pickup' })).rejects.toThrow(
-        /orders_address_check/,
-      );
-      await expect(
-        createOrder({ deliveryMethod: 'pickup', address: null }),
-      ).resolves.toBeDefined();
+    it('needs an address for courier, and none otherwise', async () => {
+      const courier = {
+        deliveryMethod: 'courier',
+        deliveryFeeEgp: 70,
+      } as const;
+      const pickup = { deliveryMethod: 'pickup', deliveryFeeEgp: 0 } as const;
+      const address = 'Street';
+      for (const wrong of [courier, { ...pickup, address }, { address }]) {
+        await expect(createOrder(wrong)).rejects.toThrow(
+          /orders_address_check/,
+        );
+      }
+      for (const right of [{ ...courier, address }, pickup, {}]) {
+        await expect(createOrder(right)).resolves.toBeDefined();
+      }
+    });
+
+    it('has a delivery fee exactly when delivery or pickup is chosen', async () => {
+      for (const wrong of [
+        { deliveryMethod: 'pickup' } as const,
+        { deliveryFeeEgp: 70 },
+      ]) {
+        await expect(createOrder(wrong)).rejects.toThrow(
+          /orders_delivery_fee_check/,
+        );
+      }
     });
 
     it('cannot be deleted while it has payments', async () => {

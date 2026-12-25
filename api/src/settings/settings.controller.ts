@@ -7,7 +7,7 @@ import { SettingsService } from './settings.service';
 export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
 
-  /** What the site tells customers: deposit, delivery fees and next batch. */
+  /** What the site tells customers: the deposit and the next batch. */
   @Get('public')
   getPublic(): Promise<PublicSettingsDto> {
     return this.settings.getPublic();

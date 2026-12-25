@@ -56,7 +56,7 @@ export class AdminOrdersController {
   @ApiNotFoundResponse(NOT_FOUND)
   @ApiConflictResponse({
     description:
-      'The price must be confirmed again to change the city or delivery method, or the batch can no longer change.',
+      'The delivery or the batch cannot change now. The message says why.',
   })
   async update(
     @Param() { id }: OrderIdDto,

@@ -15,12 +15,10 @@ const SETTINGS = {
   delivery_fee_cairo_up_to_5kg_egp: '190',
 };
 const PHONE = '+201012345678';
-const ADDRESS = '1 Test Street';
 const DRESS = {
   sheinUrl: 'https://ar.shein.com/dress-p-1.html',
   size: 'M',
   color: 'Pink',
-  isHeavy: false,
   originalPriceAed: '100',
   discountedPriceAed: '50',
   quantity: 1,
@@ -29,15 +27,12 @@ const BAG = {
   sheinUrl: 'https://onelink.shein.com/51/bag',
   originalPriceAed: '60',
   discountedPriceAed: '60',
-  isHeavy: true,
   quantity: 2,
 };
 const ORDER = {
   contactName: 'Test Customer',
   contactPhone: '010 1234 5678',
   city: 'alexandria',
-  address: ADDRESS,
-  deliveryMethod: 'courier',
   items: [DRESS, BAG],
 };
 const NOT_FOUND = {
@@ -139,18 +134,19 @@ describe('Placing and tracking orders (e2e)', () => {
         contactName: 'Test Customer',
         contactPhone: PHONE,
         city: 'alexandria',
-        address: ADDRESS,
-        deliveryMethod: 'courier',
+        address: null,
+        deliveryMethod: null,
+        deliveryFeeEgp: null,
         exchangeRateId: rateId,
         totalEgp: null,
         depositEgp: null,
         quoteExpiresAt: null,
       });
       expect(saved.discountLimitPercent.toString()).toBe('20');
-      // The dress only: the bag is heavy.
-      expect(saved.estimatedItemsEgp?.toString()).toBe('1320');
+      // For Karen: 1,320 for the dress and 990 for each of the two bags.
+      expect(saved.estimatedItemsEgp?.toString()).toBe('3300');
       expect(saved.items).toMatchObject([
-        { ...DRESS, source: 'shein_link', ...aed('100', '50') },
+        { ...DRESS, isHeavy: false, source: 'shein_link', ...aed('100', '50') },
         { ...BAG, size: null, color: null, ...aed('60', '60') },
       ]);
       expect(saved.items.map((item) => item.unitPriceEgp)).toEqual([
@@ -162,40 +158,17 @@ describe('Placing and tracking orders (e2e)', () => {
       ]);
     });
 
-    it('saves the same price that the estimate shows', async () => {
-      const prices = { originalPriceAed: '10.33', discountedPriceAed: '5' };
-      const { body } = (await post('/quotes', {
-        items: [{ ...prices, isHeavy: false, quantity: 3 }],
-        city: 'cairo',
-        deliveryMethod: 'pickup',
-      }).expect(200)) as { body: { itemsTotalEgp: string } };
-      const orderNumber = await placeOrder({
-        ...ORDER,
-        items: [{ ...DRESS, ...prices, quantity: 3 }],
-      });
-      expect(await trackOrder(orderNumber)).toMatchObject({
-        estimatedItemsEgp: body.itemsTotalEgp,
-      });
-    });
-
-    it('saves no estimate when every item is heavy', async () => {
-      const orderNumber = await placeOrder({ ...ORDER, items: [BAG] });
-      expect(await trackOrder(orderNumber)).toMatchObject({
-        estimatedItemsEgp: null,
-        hasUnpricedItems: true,
-        paymentDue: null,
-      });
-    });
-
-    it('does not save an address for pickup', async () => {
-      const orderNumber = await placeOrder({
-        ...ORDER,
-        deliveryMethod: 'pickup',
-      });
-      const saved = await prisma.order.findUniqueOrThrow({
-        where: { orderNumber },
-      });
-      expect(saved).toMatchObject({ deliveryMethod: 'pickup', address: null });
+    it('fails, without saying why, when a setting is missing', async () => {
+      const where = { key: 'discount_limit_percent' };
+      await prisma.setting.delete({ where });
+      try {
+        await place(ORDER).expect(500, {
+          statusCode: 500,
+          message: 'Internal server error',
+        });
+      } finally {
+        await prisma.setting.create({ data: { ...where, value: '20' } });
+      }
     });
 
     it('takes extra spaces off what the customer typed', async () => {
@@ -304,18 +277,25 @@ describe('Placing and tracking orders (e2e)', () => {
       ['no phone', without('contactPhone')],
       ['a wrong phone', { ...ORDER, contactPhone: '0101234567' }],
       ['a phone sent as a number', { ...ORDER, contactPhone: 1012345678 }],
-      ['no address for courier', without('address')],
-      ['a blank address for courier', { ...ORDER, address: ' ' }],
+      ['an address', { ...ORDER, address: '1 Test Street' }],
       ['another city', { ...ORDER, city: 'giza' }],
-      ['another delivery method', { ...ORDER, deliveryMethod: 'post' }],
+      ['a delivery method', { ...ORDER, deliveryMethod: 'pickup' }],
       ['no items', { ...ORDER, items: [] }],
       ['too many items', { ...ORDER, items: Array(51).fill(DRESS) }],
       ['an item that is not an object', { ...ORDER, items: [null] }],
       ['no link', withItem({ sheinUrl: undefined })],
       ['a link to another site', withItem({ sheinUrl: 'https://example.com' })],
       ['a long size', withItem({ size: 'a'.repeat(51) })],
-      ['no answer to whether it is heavy', withItem({ isHeavy: undefined })],
+      ['an answer to whether it is heavy', withItem({ isHeavy: false })],
       ['no pieces', withItem({ quantity: 0 })],
+      ['half a piece', withItem({ quantity: 1.5 })],
+      ['too many pieces', withItem({ quantity: 100 })],
+      ['a price of zero', withItem({ discountedPriceAed: '0' })],
+      ['a negative price', withItem({ discountedPriceAed: '-5' })],
+      ['a price that is not a number', withItem({ originalPriceAed: 'NaN' })],
+      ['a price written as 1e2', withItem({ originalPriceAed: '1e2' })],
+      ['three decimals', withItem({ originalPriceAed: '100.005' })],
+      ['a price above the limit', withItem({ originalPriceAed: '10000' })],
       ['a price sent as a number', withItem({ originalPriceAed: 100 })],
       ['a discounted price too high', withItem({ discountedPriceAed: '101' })],
       ['a price in EGP', withItem({ unitPriceEgp: '1' })],
@@ -342,8 +322,7 @@ describe('Placing and tracking orders (e2e)', () => {
         data: {
           status: 'quoted',
           itemsTotalEgp: '2410',
-          deliveryFeeEgp: '70',
-          totalEgp: '2480',
+          totalEgp: '2410',
           depositEgp: '723',
           quotedAt: new Date(),
           quoteExpiresAt: inOneDay(),
@@ -377,15 +356,16 @@ describe('Placing and tracking orders (e2e)', () => {
 
     it('shows a new request, and nothing private', async () => {
       const orderNumber = await placeOrder();
-      // Exactly this and nothing else: no name, address, rate or AED price.
+      // Exactly this and nothing else: no name, address, rate, AED price or
+      // suggested price.
       expect(await trackOrder(orderNumber)).toEqual({
         orderNumber,
         status: 'requested',
         quoteExpired: false,
         timeline: [{ status: 'requested', at: expect.any(String) as string }],
-        estimatedItemsEgp: '1320.00',
-        hasUnpricedItems: true,
         price: null,
+        deliveryMethod: null,
+        deliveryChoice: null,
         paidEgp: '0.00',
         refundedEgp: '0.00',
         balanceEgp: null,
@@ -407,12 +387,12 @@ describe('Placing and tracking orders (e2e)', () => {
         timeline: [{ status: 'requested' }, { status: 'quoted' }],
         price: {
           itemsTotalEgp: '2410.00',
-          deliveryFeeEgp: '70.00',
-          totalEgp: '2480.00',
+          deliveryFeeEgp: null,
+          totalEgp: '2410.00',
           depositEgp: '723.00',
           expiresAt: expect.any(String) as string,
         },
-        balanceEgp: '2480.00',
+        balanceEgp: '2410.00',
         paymentDue: {
           type: 'deposit',
           amountEgp: '723.00',
@@ -420,17 +400,6 @@ describe('Placing and tracking orders (e2e)', () => {
         },
       });
       expect(JSON.stringify(tracked)).not.toContain('Private note');
-    });
-
-    it('counts a heavy item as priced once Karen sets its price', async () => {
-      const { id, orderNumber } = await quotedOrder();
-      await prisma.orderItem.updateMany({
-        where: { orderId: id, isHeavy: true },
-        data: { unitPriceEgp: '1090', lineTotalEgp: '2180' },
-      });
-      expect(await trackOrder(orderNumber)).toMatchObject({
-        hasUnpricedItems: false,
-      });
     });
 
     it('works before there is an InstaPay address', async () => {
@@ -470,7 +439,7 @@ describe('Placing and tracking orders (e2e)', () => {
       expect(await trackOrder(orderNumber)).toMatchObject({
         quoteExpired: false,
         paidEgp: '700.00',
-        balanceEgp: '1780.00',
+        balanceEgp: '1710.00',
         paymentInReview: false,
         paymentDue: { type: 'deposit', amountEgp: '23.00' },
       });
@@ -480,7 +449,7 @@ describe('Placing and tracking orders (e2e)', () => {
       const { id, orderNumber } = await quotedOrder({ status: 'arrived' });
       await pay(id, { status: 'confirmed', confirmedEgp: '723' });
       expect(await trackOrder(orderNumber)).toMatchObject({
-        balanceEgp: '1757.00',
+        balanceEgp: '1687.00',
         paymentDue: null,
       });
 
@@ -489,7 +458,7 @@ describe('Placing and tracking orders (e2e)', () => {
         data: { status: 'out_for_delivery' },
       });
       expect(await trackOrder(orderNumber)).toMatchObject({
-        paymentDue: { type: 'balance', amountEgp: '1757.00' },
+        paymentDue: { type: 'balance', amountEgp: '1687.00' },
       });
     });
 
@@ -568,6 +537,118 @@ describe('Placing and tracking orders (e2e)', () => {
       await post(path, {}).expect(400);
       // The proxy adds the last address. The ones before it can be made up.
       await post(path, {}, `203.0.113.9, ${visitor}`).expect(429);
+    });
+  });
+
+  describe('POST /orders/:number/delivery', () => {
+    async function arrivedOrder(city: 'alexandria' | 'cairo' = 'alexandria') {
+      const orderNumber = await placeOrder({ ...ORDER, city });
+      await prisma.order.update({
+        where: { orderNumber },
+        data: {
+          status: 'arrived',
+          itemsTotalEgp: '2410',
+          totalEgp: '2410',
+          depositEgp: '723',
+          quotedAt: new Date(),
+          quoteExpiresAt: new Date(),
+        },
+      });
+      return orderNumber;
+    }
+    const courier = { deliveryMethod: 'courier', address: '1 Test Street' };
+    const pickup = { deliveryMethod: 'pickup' };
+    const choose = (orderNumber: string, choice: object) =>
+      post(`/orders/${orderNumber}/delivery`, { phone: PHONE, ...choice });
+
+    it('adds the fee to the balance, and never shows the address', async () => {
+      const orderNumber = await arrivedOrder();
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        deliveryMethod: null,
+        deliveryChoice: { courierFeeEgp: '70.00' },
+        balanceEgp: '2410.00',
+      });
+      const { body } = (await choose(orderNumber, courier).expect(200)) as {
+        body: unknown;
+      };
+      expect(body).toMatchObject({
+        deliveryMethod: 'courier',
+        price: { deliveryFeeEgp: '70.00', totalEgp: '2480.00' },
+        balanceEgp: '2480.00',
+        // Nothing to pay until it goes out.
+        paymentDue: null,
+      });
+      expect(JSON.stringify(body)).not.toContain('Test Street');
+      expect(
+        await prisma.order.findUniqueOrThrow({ where: { orderNumber } }),
+      ).toMatchObject({ address: '1 Test Street' });
+    });
+
+    it('can change to a free pickup, which keeps no address', async () => {
+      const orderNumber = await arrivedOrder();
+      await choose(orderNumber, courier).expect(200);
+      const { body } = (await choose(orderNumber, {
+        ...pickup,
+        address: 'Street',
+      }).expect(200)) as { body: unknown };
+      expect(body).toMatchObject({
+        deliveryMethod: 'pickup',
+        price: { deliveryFeeEgp: '0.00', totalEgp: '2410.00' },
+      });
+      expect(
+        await prisma.order.findUniqueOrThrow({ where: { orderNumber } }),
+      ).toMatchObject({ address: null });
+    });
+
+    it('offers only pickup in Cairo until the fee is set', async () => {
+      const orderNumber = await arrivedOrder('cairo');
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        deliveryChoice: { courierFeeEgp: null },
+      });
+      await choose(orderNumber, courier).expect(409);
+      await choose(orderNumber, pickup).expect(200);
+      await prisma.order.update({
+        where: { orderNumber },
+        data: { courierFeeEgp: '190' },
+      });
+      await choose(orderNumber, courier).expect(200);
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        price: { deliveryFeeEgp: '190.00', totalEgp: '2600.00' },
+      });
+    });
+
+    it.each(['ordered', 'ready_for_pickup', 'delivered'] as const)(
+      'refuses when the order is %s',
+      async (status) => {
+        const orderNumber = await arrivedOrder();
+        await choose(orderNumber, pickup).expect(200);
+        await prisma.order.update({
+          where: { orderNumber },
+          data: { status },
+        });
+        await choose(orderNumber, courier).expect(409);
+        expect(await trackOrder(orderNumber)).toMatchObject({
+          deliveryMethod: 'pickup',
+          deliveryChoice: null,
+        });
+      },
+    );
+
+    it('gives a stranger the usual answer', async () => {
+      const orderNumber = await arrivedOrder();
+      const choice = { ...pickup, phone: '01112345678' };
+      await choose(orderNumber, choice).expect(404, NOT_FOUND);
+      await choose('GG-AAAAAA', pickup).expect(404, NOT_FOUND);
+    });
+
+    it.each([
+      ['no method', {}],
+      ['another method', { deliveryMethod: 'post' }],
+      ['no address for a courier', { deliveryMethod: 'courier' }],
+      ['a blank address', { ...courier, address: ' ' }],
+      ['a fee', { ...pickup, courierFeeEgp: '0' }],
+    ])('refuses %s', async (_name, choice) => {
+      await choose(await arrivedOrder(), choice).expect(400);
     });
   });
 });

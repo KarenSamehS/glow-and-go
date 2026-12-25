@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { cairoDay } from '../common/cairo-day';
-import { Decimal, formatMoney } from '../common/money';
+import { Decimal } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PublicSettingsDto, SettingsDto } from './settings.dto';
 
@@ -66,9 +66,6 @@ export class SettingsService {
     return {
       depositPercent: pricing.depositPercent.toString(),
       quoteHours,
-      alexandriaFeeEgp: formatMoney(pricing.alexandriaFeeEgp),
-      cairoUpTo2KgFeeEgp: formatMoney(pricing.cairoUpTo2KgFeeEgp),
-      cairoUpTo5KgFeeEgp: formatMoney(pricing.cairoUpTo5KgFeeEgp),
       nextBatchDate: nextBatch?.orderDate.toISOString().slice(0, 10) ?? null,
     };
   }

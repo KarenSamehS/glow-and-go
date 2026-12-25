@@ -21,7 +21,7 @@ export async function createTestDatabase(
   name:
     | 'rules'
     | 'seed'
-    | 'pricing'
+    | 'exchange_rates'
     | 'orders'
     | 'auth'
     | 'admin_orders'

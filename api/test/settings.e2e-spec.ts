@@ -73,9 +73,6 @@ describe('Settings (e2e)', () => {
       expect(await bodyOf(getPublic())).toEqual({
         depositPercent: '30',
         quoteHours: 24,
-        alexandriaFeeEgp: '70.00',
-        cairoUpTo2KgFeeEgp: '140.00',
-        cairoUpTo5KgFeeEgp: '190.00',
         nextBatchDate: null,
       });
     });

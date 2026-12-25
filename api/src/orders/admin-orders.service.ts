@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { formatMoney, moneyOrNull } from '../common/money';
+import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import type { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,7 +11,6 @@ import type {
   ListOrdersDto,
 } from './admin-orders.dto';
 import { confirmedPrice } from './confirmed-price';
-import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
 import { toOrderPayment, toOrderRefund } from './to-order-payment';
 
@@ -21,7 +21,6 @@ const SUMMARY_INCLUDE = {
   batch: { select: { id: true, name: true } },
   payments: { select: { status: true, confirmedEgp: true } },
   refunds: { select: { amountEgp: true } },
-  items: { select: { isHeavy: true, unitPriceEgp: true } },
 } satisfies Prisma.OrderInclude;
 
 type OrderForSummary = Prisma.OrderGetPayload<{
@@ -44,6 +43,7 @@ export class AdminOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
+    private readonly exchangeRates: ExchangeRatesService,
   ) {}
 
   async list(filters: ListOrdersDto): Promise<AdminOrderListDto> {
@@ -97,9 +97,18 @@ export class AdminOrdersService {
     });
     if (!order) throw new NotFoundException('There is no order with this id.');
 
+    const summary = this.summarise(order, new Date());
+    // The rate that confirming the price now would use.
+    const rate = summary.quoteExpired
+      ? await this.exchangeRates.getCurrent()
+      : order.exchangeRate;
+    const canBePriced =
+      order.status === 'requested' || order.status === 'quoted';
+
     return {
-      ...this.summarise(order, new Date()),
+      ...summary,
       address: order.address,
+      courierFeeEgp: moneyOrNull(order.courierFeeEgp),
       aedToEgp: order.exchangeRate.aedToEgp.toString(),
       discountLimitPercent: order.discountLimitPercent.toString(),
       deliveredAt: order.deliveredAt,
@@ -112,6 +121,16 @@ export class AdminOrdersService {
         isHeavy: item.isHeavy,
         originalPriceAed: formatMoney(item.originalPriceAed),
         discountedPriceAed: formatMoney(item.discountedPriceAed),
+        suggestedUnitPriceEgp: canBePriced
+          ? formatMoney(
+              this.pricing.itemPrice({
+                originalPriceAed: item.originalPriceAed,
+                discountedPriceAed: item.discountedPriceAed,
+                discountLimitPercent: order.discountLimitPercent,
+                aedToEgp: rate.aedToEgp,
+              }).unitPriceEgp,
+            )
+          : null,
         chargedPriceAed: moneyOrNull(item.chargedPriceAed),
         unitPriceEgp: moneyOrNull(item.unitPriceEgp),
         lineTotalEgp: moneyOrNull(item.lineTotalEgp),
@@ -145,7 +164,6 @@ export class AdminOrdersService {
       deliveryMethod: order.deliveryMethod,
       batch: order.batch,
       estimatedItemsEgp: moneyOrNull(order.estimatedItemsEgp),
-      hasUnpricedItems: hasUnpricedItems(order.items),
       price: confirmedPrice(order),
       paidEgp: formatMoney(amounts.paidEgp),
       refundedEgp: formatMoney(amounts.refundedEgp),

@@ -7,7 +7,6 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
-  IsNotEmptyObject,
   IsOptional,
   Max,
   Min,
@@ -30,7 +29,7 @@ import {
   MAX_ITEMS,
   MAX_PRICE_AED,
   MAX_QUANTITY,
-} from '../quotes/create-quote.dto';
+} from './create-order.dto';
 
 // Far above any real price, to catch typing mistakes.
 const MAX_PRICE_EGP = '999999';
@@ -43,13 +42,15 @@ export class OrderItemParamsDto {
   itemId: number;
 }
 
-/** Where an order goes. What is left out stays as it is. */
-export class ChangeDeliveryDto {
+/** What is left out stays as it is. */
+export class ChangeOrderDto {
+  /** Another city clears the delivery choice and the courier fee. */
   @ApiPropertyOptional({ enum: City, enumName: 'City' })
   @MayBeLeftOut()
   @IsEnum(City)
   city?: City;
 
+  /** For a customer who chose by message. Only once the order has arrived. */
   @ApiPropertyOptional({ enum: DeliveryMethod, enumName: 'DeliveryMethod' })
   @MayBeLeftOut()
   @IsEnum(DeliveryMethod)
@@ -59,10 +60,16 @@ export class ChangeDeliveryDto {
   @MayBeLeftOut()
   @IsShortText({ max: 500 })
   address?: string;
-}
 
-/** What is left out stays as it is. */
-export class ChangeOrderDto extends ChangeDeliveryDto {
+  /**
+   * What a courier costs for this order, in whole pounds. Cairo needs it before
+   * the customer can choose delivery, because it depends on the weight.
+   * @example '140'
+   */
+  @MayBeLeftOut()
+  @IsDecimalText({ decimals: 0, max: MAX_PRICE_EGP, allowZero: true })
+  courierFeeEgp?: string;
+
   @MayBeLeftOut()
   @IsShortText({ max: 100 })
   contactName?: string;
@@ -83,7 +90,7 @@ export class ConfirmItemPriceDto {
   @IsId()
   id: number;
 
-  /** The customer's mark, corrected if it was wrong. */
+  /** True for bags, shoes, coats and so on. Customers are never asked. */
   @IsBoolean()
   isHeavy: boolean;
 
@@ -133,13 +140,6 @@ export class ConfirmPriceDto {
   items: ConfirmItemPriceDto[];
 
   /**
-   * In whole pounds. Must be 0 for pickup.
-   * @example '70'
-   */
-  @IsDecimalText({ decimals: 0, max: MAX_PRICE_EGP, allowZero: true })
-  deliveryFeeEgp: string;
-
-  /**
    * The most of SHEIN's discount to pass on for this order. Left out, it stays
    * as it is on the order.
    * @example '20'
@@ -147,13 +147,6 @@ export class ConfirmPriceDto {
   @MayBeLeftOut()
   @IsDecimalText({ decimals: 2, max: '100', allowZero: true })
   discountLimitPercent?: string;
-
-  /** To change the delivery together with its fee. */
-  @MayBeLeftOut()
-  @IsNotEmptyObject()
-  @ValidateNested()
-  @Type(() => ChangeDeliveryDto)
-  delivery?: ChangeDeliveryDto;
 
   /** Kept in the order's history. Customers never see it. */
   @MayBeLeftOut()

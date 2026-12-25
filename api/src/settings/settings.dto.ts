@@ -19,15 +19,6 @@ export class PublicSettingsDto {
   /** How long the deposit can be paid after the price is confirmed. */
   quoteHours: number;
 
-  /** @example '70.00' */
-  alexandriaFeeEgp: string;
-
-  /** @example '140.00' */
-  cairoUpTo2KgFeeEgp: string;
-
-  /** @example '190.00' */
-  cairoUpTo5KgFeeEgp: string;
-
   /**
    * The day the next SHEIN order is placed, or null if no open batch has one
    * from today on.
@@ -36,7 +27,7 @@ export class PublicSettingsDto {
   nextBatchDate: string | null;
 }
 
-/** All of them, for reading and for saving. Changes apply to new quotes only. */
+/** All of them, for reading and for saving. They apply to prices confirmed from now on. */
 export class SettingsDto {
   /**
    * The part of the items total paid first, in whole percent.
