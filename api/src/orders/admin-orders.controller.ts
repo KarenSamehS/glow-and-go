@@ -18,6 +18,7 @@ import {
   AdminOrderListDto,
   ListOrdersDto,
   OrderIdDto,
+  OrderNeedsDto,
 } from './admin-orders.dto';
 import { AdminOrdersService } from './admin-orders.service';
 import {
@@ -25,6 +26,7 @@ import {
   ChangeStatusDto,
   ConfirmPriceDto,
   OrderItemParamsDto,
+  PricePreviewDto,
   RemoveItemDto,
   SaveCartItemsDto,
 } from './change-order.dto';
@@ -44,6 +46,12 @@ export class AdminOrdersController {
   @Get()
   list(@Query() filters: ListOrdersDto): Promise<AdminOrderListDto> {
     return this.orders.list(filters);
+  }
+
+  /** Counts the orders that wait for Karen, by what they need. */
+  @Get('needs')
+  countNeeds(): Promise<OrderNeedsDto> {
+    return this.orders.countNeeds();
   }
 
   /** Opens one order, with its items and history. */
@@ -85,6 +93,17 @@ export class AdminOrdersController {
   ): Promise<AdminOrderDto> {
     await this.changes.saveCartItems(id, items, request.user.id);
     return this.orders.get(id);
+  }
+
+  /** Works out what these prices would come to. It saves nothing. */
+  @Post(':id/preview-price')
+  @HttpCode(200)
+  @ApiNotFoundResponse(NOT_FOUND)
+  previewPrice(
+    @Param() { id }: OrderIdDto,
+    @Body() body: ConfirmPriceDto,
+  ): Promise<PricePreviewDto> {
+    return this.changes.previewPrice(id, body);
   }
 
   /** Sets the final price and starts the customer's 24 hours to pay. */

@@ -14,6 +14,7 @@ export async function lockOrder(tx: Prisma.TransactionClient, id: number) {
   const order = await tx.order.findUnique({
     where: { id },
     include: {
+      exchangeRate: true,
       items: { orderBy: { id: 'asc' } },
       payments: { orderBy: { id: 'asc' } },
       refunds: true,

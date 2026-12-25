@@ -250,6 +250,90 @@ describe('Admin orders (e2e)', () => {
       ]);
     });
 
+    describe('what needs doing', () => {
+      const ranOut = { quoteExpiresAt: new Date(Date.now() - DAY) };
+
+      beforeEach(async () => {
+        const quoted = { ...PRICED, status: 'quoted' as const };
+        await createOrder('GG-NEW');
+        await createOrder('GG-WAITING', quoted);
+        await createOrder('GG-RAN-OUT', { ...quoted, ...ranOut });
+        // Paid in time and still being checked, so its price holds.
+        const sent = await createOrder('GG-SENT', { ...quoted, ...ranOut });
+        await pay(sent.id, { status: 'pending', confirmedEgp: null });
+        const refused = await createOrder('GG-REFUSED', {
+          ...quoted,
+          ...ranOut,
+        });
+        await pay(refused.id, { status: 'rejected', confirmedEgp: null });
+        const paid = { ...PRICED, status: 'deposit_paid' as const };
+        await createOrder('GG-NO-BATCH', paid);
+        await createOrder('GG-IN-BATCH', { ...paid, batchId });
+        for (const status of [
+          'ordered',
+          'arrived',
+          'out_for_delivery',
+          'ready_for_pickup',
+          'delivered',
+          'cancelled',
+        ] as const) {
+          await createOrder(`GG-${status}`, { ...PRICED, status, batchId });
+        }
+      });
+
+      it('filters by it', async () => {
+        expect(await numbers('?need=price')).toEqual([
+          'GG-REFUSED',
+          'GG-RAN-OUT',
+          'GG-NEW',
+        ]);
+        expect(await numbers('?need=payment_check')).toEqual(['GG-SENT']);
+        expect(await numbers('?need=batch')).toEqual(['GG-NO-BATCH']);
+        expect(await numbers('?need=shein_order')).toEqual([
+          'GG-IN-BATCH',
+          'GG-NO-BATCH',
+        ]);
+        expect(await numbers('?need=delivery')).toEqual([
+          'GG-ready_for_pickup',
+          'GG-out_for_delivery',
+          'GG-arrived',
+        ]);
+        expect(await numbers('?need=price&status=quoted')).toEqual([
+          'GG-REFUSED',
+          'GG-RAN-OUT',
+        ]);
+      });
+
+      it('counts it', async () => {
+        expect((await get('/needs').expect(200)).body).toEqual({
+          price: 3,
+          payment_check: 1,
+          batch: 1,
+          shein_order: 2,
+          delivery: 3,
+        });
+      });
+    });
+
+    it('searches the name, the order number and the phone', async () => {
+      await createOrder('GG-7K4M2Q', { contactName: 'Mariam Adel' });
+      await createOrder('GG-222222', {
+        contactName: 'Nour 50%',
+        contactPhone: OTHER_PHONE,
+      });
+
+      expect(await numbers('?search=mariam')).toEqual(['GG-7K4M2Q']);
+      expect(await numbers('?search=%20ADEL%20')).toEqual(['GG-7K4M2Q']);
+      expect(await numbers('?search=7k4m')).toEqual(['GG-7K4M2Q']);
+      expect(await numbers('?search=0111%20234')).toEqual(['GG-222222']);
+      expect(await numbers('?search=01112345678')).toEqual(['GG-222222']);
+      expect(await numbers('?search=%2B201112345678')).toEqual(['GG-222222']);
+      // Signs that mean something to the database are only text here.
+      expect(await numbers('?search=%25')).toEqual(['GG-222222']);
+      expect(await numbers('?search=_')).toEqual([]);
+      expect(await numbers('?search=mariam&status=quoted')).toEqual([]);
+    });
+
     it('shows 20 to a page, newest first', async () => {
       for (let i = 1; i <= 21; i++) await createOrder(`GG-${i}`);
       const first = await list();
@@ -275,6 +359,8 @@ describe('Admin orders (e2e)', () => {
       'phone=12345',
       'depositPaid=yes',
       'depositPaid=',
+      'need=money',
+      'search=',
       'page=0',
       'page=100001',
       'name=Test',
