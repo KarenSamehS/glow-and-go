@@ -283,12 +283,12 @@ To change a table, copy `api/.env.example` to `api/.env` once. Then edit `schema
 
 Three free accounts, plus one for emails. Each limit was read on the provider's own page on 25 December 2026.
 
-| Part                | Where                                            | Free limits                                                                             |
-| ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Part                | Where                                                 | Free limits                                                         |
+| ------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
 | API and site        | [Railway](https://docs.railway.com/pricing/free-plan) | 30 days with $5 of use, then $5 of use a month and 0.5 GB of memory |
-| Database            | [Neon](https://neon.com/docs/introduction/plans) | 1 GB, 100 compute hours a month, and going back up to 6 hours                           |
-| Screenshots         | [Cloudinary](https://cloudinary.com/pricing)     | 25 credits a month. One credit is 1 GB kept, or 1 GB shown                              |
-| Emails to the owner | [Resend](https://resend.com/pricing)             | 100 a day, 3,000 a month                                                                |
+| Database            | [Neon](https://neon.com/docs/introduction/plans)      | 1 GB, 100 compute hours a month, and going back up to 6 hours       |
+| Screenshots         | [Cloudinary](https://cloudinary.com/pricing)          | 25 credits a month. One credit is 1 GB kept, or 1 GB shown          |
+| Emails to the owner | [Resend](https://resend.com/pricing)                  | 100 a day, 3,000 a month                                            |
 
 Railway needs no card. After the 30-day trial, choose the Free plan and deploy again, or the site stays off. On the Free plan it sleeps when nobody visits, and stops until the next month if it uses up its $5. The Hobby plan keeps it always on for $5 a month, which includes $5 of use.
 
@@ -310,16 +310,16 @@ So a migration must also work with the version before it, which is still running
 5. In **Variables**, add the values below, then press **Deploy**.
 6. In **Settings**, **Networking**, generate a domain for port 8080.
 
-| Value            | What to put                                        |
-| ---------------- | -------------------------------------------------- |
-| `DATABASE_URL`   | Neon's connection string                           |
-| `CLOUDINARY_URL` | `cloudinary://key:secret@cloud-name`               |
-| `RESEND_API_KEY` | Resend's key                                       |
-| `ALERT_EMAIL_TO` | The address you signed up to Resend with           |
-| `ADMIN_EMAIL`    | The email you will log in to the dashboard with    |
-| `ADMIN_PASSWORD` | A new password for it, with at least 12 characters |
-| `JWT_SECRET` | A long random text, with at least 32 characters |
-| `TRUSTED_PROXIES` | `2`. See [below](#request-limits-behind-railway) |
+| Value             | What to put                                        |
+| ----------------- | -------------------------------------------------- |
+| `DATABASE_URL`    | Neon's connection string                           |
+| `CLOUDINARY_URL`  | `cloudinary://key:secret@cloud-name`               |
+| `RESEND_API_KEY`  | Resend's key                                       |
+| `ALERT_EMAIL_TO`  | The address you signed up to Resend with           |
+| `ADMIN_EMAIL`     | The email you will log in to the dashboard with    |
+| `ADMIN_PASSWORD`  | A new password for it, with at least 12 characters |
+| `JWT_SECRET`      | A long random text, with at least 32 characters    |
+| `TRUSTED_PROXIES` | `2`. See [below](#request-limits-behind-railway)   |
 
 `ADMIN_PASSWORD` is only used to create the account, so changing it later does nothing.
 
