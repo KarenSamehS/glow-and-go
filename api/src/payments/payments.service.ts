@@ -6,6 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { AlertsService } from '../alerts/alerts.service';
 import { Decimal, formatMoney } from '../common/money';
 import { Prisma } from '../generated/prisma/client';
 import type { PaymentStatus, PaymentType } from '../generated/prisma/enums';
@@ -49,6 +50,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
     private readonly screenshots: ScreenshotStorage,
+    private readonly alerts: AlertsService,
   ) {}
 
   /**
@@ -79,7 +81,7 @@ export class PaymentsService {
     const screenshotId = await this.saveScreenshot(file, type);
     let isSaved = false;
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const submitted = await this.prisma.$transaction(async (tx) => {
         // The upload took time, so check again, now that nothing can change.
         const locked = await lockOrder(tx, order.id);
         const repeated = this.checkSubmission(locked, payment);
@@ -94,9 +96,18 @@ export class PaymentsService {
             history: { create: { toStatus: 'pending' } },
           },
         });
+        const alert = this.alerts.newAlert(
+          `Payment to check for ${order.orderNumber}`,
+          `A ${saved.type} of ${formatMoney(saved.expectedEgp)} EGP was sent for ${order.orderNumber}.\nCheck it in InstaPay, then confirm or reject it.`,
+        );
+        if (alert) {
+          await tx.emailAlert.create({ data: { ...alert, orderId: order.id } });
+        }
         isSaved = true;
         return toSubmitted(saved);
       });
+      void this.alerts.wake();
+      return submitted;
     } catch (error) {
       isSaved = false;
       throw isTaken(error) ? new ConflictException(REFERENCE_TAKEN) : error;

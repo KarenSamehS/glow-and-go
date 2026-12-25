@@ -39,7 +39,7 @@ describe('Payments (e2e)', () => {
     rateId = rate.id;
     orders = orderMaker(prisma, () => rateId);
     process.env.TRUSTED_PROXIES = '1';
-    app = await startTestApp(url, folder);
+    app = await startTestApp(url, { screenshotFolder: folder });
     token = await logIn(app);
   });
 

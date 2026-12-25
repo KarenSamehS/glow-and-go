@@ -193,6 +193,7 @@ model Order {
   payments      Payment[]
   refunds       Refund[]
   statusHistory OrderStatusHistory[]
+  emailAlerts   EmailAlert[]
 
   @@index([status])
   @@index([batchId])
@@ -312,6 +313,26 @@ model OrderStatusHistory {
   changedBy AdminUser? @relation(fields: [changedById], references: [id], onDelete: Restrict)
 
   @@map("order_status_history")
+}
+
+/// An email to Karen that waits to be sent. It is saved together with the order
+/// or payment it is about, so neither can exist without the other.
+model EmailAlert {
+  id            Int       @id @default(autoincrement())
+  orderId       Int       @map("order_id")
+  /// Never a customer's name, phone or address.
+  subject       String
+  body          String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError     String?   @map("last_error")
+  /// Empty until it is sent.
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@map("email_alerts")
 }
 
 model Setting {

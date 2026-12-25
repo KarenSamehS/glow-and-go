@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** week 6 of 10. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. The site is still a placeholder page that checks the API is running.
+**Status:** week 6 of 10 done. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next is the order form. The site is still a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -14,6 +14,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/src/orders/`          | Placing, tracking, pricing and moving orders along     |
 | `api/src/batches/`         | Batches and the SHEIN shopping list                    |
 | `api/src/payments/`        | InstaPay payments, screenshots and refunds             |
+| `api/src/alerts/`          | Emails to the owner, sent in the background            |
 | `api/src/auth/`            | The admin login                                        |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
@@ -162,6 +163,17 @@ Customers pay in the InstaPay app, then send the transaction reference and a scr
 On your computer, screenshots are saved in a folder (`SCREENSHOT_FOLDER`). The live site needs `CLOUDINARY_URL`, because its own disk is wiped at every update. The API does not start with neither. **Cloudinary has not been tried with a real account yet**, including whether its expiring links work on the free plan.
 
 To try the whole flow while the app is running, use `.github/order-flow.sh`. It makes an order, confirms its price, pays the deposit and confirms it.
+
+## Email alerts
+
+The owner gets an email when an order arrives and when a payment waits to be checked. They are off until `RESEND_API_KEY` and `ALERT_EMAIL_TO` are set (see `api/.env.example`). **They have not been tried with a real Resend account yet.**
+
+- **The queue is a table**, `email_alerts`. An alert is saved in the same step as its order or payment, so it cannot be lost if the server stops. The customer never waits for an email.
+- **If sending fails**, it tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then gives up. The order is still in the dashboard, and the reason is in `last_error`. A retry that comes due while the server is stopped or asleep happens when it next starts.
+- **No email is sent twice**, even with two servers: each try is claimed in the database, and Resend ignores a repeated key for 24 hours.
+- **No customer details** are in the emails, only the order number and amounts.
+
+Why not Redis with a queue library: it would be one more service to run and pay for, and an order could be saved while its alert was lost between the two. A few emails a day do not need it.
 
 ## The database
 
