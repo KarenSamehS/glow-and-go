@@ -1,0 +1,501 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import {
+  type Call,
+  newOrder,
+  NO_NEEDS,
+  openDashboard,
+  pricedOrder,
+  Refusal,
+} from '../test-dashboard.tsx';
+import type { AdminOrder, ConfirmPrice, PricePreview } from './orders-api.ts';
+
+const ORDER = 'GET /admin/orders/1';
+const PREVIEW = 'POST /admin/orders/1/preview-price';
+const CONFIRM = 'POST /admin/orders/1/confirm-price';
+const STATUS = 'POST /admin/orders/1/status';
+
+const open = (order: AdminOrder, answers: Record<string, unknown> = {}) =>
+  openDashboard('/admin/orders/1', { [ORDER]: order, ...answers });
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const retype = async (field: HTMLElement, text: string) => {
+  await userEvent.clear(field);
+  await userEvent.type(field, text);
+};
+
+/** Suggests 1,320 and 990 EGP, or 1,155 for the dress at a 30% limit. */
+function preview({ body }: Call): PricePreview {
+  const { items, discountLimitPercent } = body as ConfirmPrice;
+  const suggested = [discountLimitPercent === '30' ? 1155 : 1320, 990];
+  const lines = items.map(
+    (item, index) =>
+      Number(item.unitPriceEgp ?? suggested[index]) +
+      Number(item.heavySurchargeEgp ?? 0),
+  );
+  const total = lines[0] + lines[1];
+  return {
+    aedToEgp: '16.5',
+    items: items.map(({ id }, index) => ({
+      id,
+      suggestedUnitPriceEgp: `${suggested[index]}.00`,
+      lineTotalEgp: `${lines[index]}.00`,
+    })),
+    itemsTotalEgp: `${total}.00`,
+    depositEgp: `${Math.round(total * 0.3)}.00`,
+  };
+}
+
+describe('Setting the price of an order', () => {
+  const openForm = (order = newOrder()) =>
+    open(order, { [PREVIEW]: preview, [CONFIRM]: pricedOrder() });
+  const price = (item: number) =>
+    within(screen.getByRole('group', { name: `Item ${item}` })).getByLabelText(
+      'Price in EGP',
+    );
+  const heavy = (item: number) =>
+    within(screen.getByRole('group', { name: `Item ${item}` })).getByLabelText(
+      'Heavy item',
+    );
+  const confirm = async () => {
+    const confirm = await button('Confirm price');
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+  };
+
+  it('confirms the suggested prices as they are', async () => {
+    const { changes } = openForm();
+    expect(await screen.findByText('2,310 EGP')).toBeVisible();
+    expect(price(1)).toHaveValue('1320');
+    expect(screen.getByText('693 EGP')).toBeVisible();
+    await confirm();
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]).toMatchObject({
+      request: CONFIRM,
+      body: {
+        items: [
+          { id: 11, isHeavy: false },
+          { id: 12, isHeavy: false },
+        ],
+        discountLimitPercent: '20',
+      },
+    });
+  });
+
+  it('marks an item heavy when its price is typed', async () => {
+    const { changes } = openForm();
+    await screen.findByText('2,310 EGP');
+    await retype(price(2), '1500');
+    expect(heavy(2)).toBeChecked();
+    expect(heavy(1)).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText(/Heavy extra/), '100');
+    expect(await screen.findByText('2,920 EGP')).toBeVisible();
+    await confirm();
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toMatchObject({
+      items: [
+        { id: 11, isHeavy: false },
+        {
+          id: 12,
+          isHeavy: true,
+          unitPriceEgp: '1500',
+          heavySurchargeEgp: '100',
+        },
+      ],
+    });
+  });
+
+  it('goes back to the suggestion when the heavy mark is taken off', async () => {
+    openForm();
+    await screen.findByText('2,310 EGP');
+    await retype(price(2), '1500');
+    await userEvent.click(heavy(2));
+    expect(price(2)).toHaveValue('990');
+  });
+
+  it('follows another discount limit, apart from typed prices', async () => {
+    openForm();
+    await screen.findByText('2,310 EGP');
+    await retype(price(2), '1500');
+    await retype(screen.getByLabelText(/Most discount/), '30');
+    await waitFor(() => expect(price(1)).toHaveValue('1155'));
+    expect(price(2)).toHaveValue('1500');
+    expect(await screen.findByText('2,655 EGP')).toBeVisible();
+  });
+
+  it('cannot confirm while a price is empty', async () => {
+    openForm();
+    await screen.findByText('2,310 EGP');
+    await userEvent.clear(price(1));
+    expect(await button('Confirm price')).toBeDisabled();
+  });
+
+  it('corrects a price that the customer typed wrong', async () => {
+    const { changes } = openForm();
+    await screen.findByText('2,310 EGP');
+    const dress = within(screen.getByRole('group', { name: 'Item 1' }));
+    await userEvent.click(
+      dress.getByRole('button', { name: "Correct SHEIN's price" }),
+    );
+    await retype(dress.getByLabelText('Original price in AED'), '80');
+    await confirm();
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toMatchObject({
+      items: [
+        { id: 11, originalPriceAed: '80', discountedPriceAed: '50.00' },
+        { id: 12 },
+      ],
+    });
+  });
+
+  it('says why the API refused', async () => {
+    open(newOrder(), {
+      [PREVIEW]: preview,
+      [CONFIRM]: new Refusal(409, 'The customer already sent a payment.'),
+    });
+    await screen.findByText('2,310 EGP');
+    await confirm();
+    expect(
+      await screen.findByText('The customer already sent a payment.'),
+    ).toBeVisible();
+  });
+});
+
+describe('Moving an order along', () => {
+  it('waits for the deposit, and lets the price change until it is sent', async () => {
+    open(pricedOrder(), { [PREVIEW]: preview });
+    expect(await screen.findByText(/693 EGP deposit/)).toBeVisible();
+    await userEvent.click(await button('Change the price'));
+    expect(await button('Confirm price')).toBeVisible();
+  });
+
+  it('points at a payment that waits to be checked', async () => {
+    open(pricedOrder({ paymentInReview: true }));
+    expect(
+      await screen.findByRole('link', { name: 'Check the payment' }),
+    ).toHaveAttribute('href', '/admin/payments');
+    expect(
+      screen.queryByRole('button', { name: 'Change the price' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('asks for a batch before the order goes to SHEIN', async () => {
+    const { changes } = open(pricedOrder({ status: 'deposit_paid' }), {
+      'GET /admin/batches': [
+        batch({ id: 2, name: 'December', status: 'ordered' }),
+        batch({ id: 3, name: 'January' }),
+      ],
+      'PATCH /admin/orders/1': {},
+    });
+    const choice = await screen.findByLabelText('Batch');
+    expect(choice).not.toHaveTextContent('December');
+    await userEvent.selectOptions(choice, '3');
+    await userEvent.click(await button('Add to batch'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ batchId: 3 });
+  });
+
+  it('sets the Cairo fee by weight before marking it arrived', async () => {
+    const { changes } = open(
+      pricedOrder({
+        status: 'ordered',
+        city: 'cairo',
+        batch: { id: 3, name: 'January' },
+      }),
+      { 'PATCH /admin/orders/1': {}, [STATUS]: {} },
+    );
+    const arrived = await button('Mark arrived');
+    expect(arrived).toBeDisabled();
+    await userEvent.click(await screen.findByLabelText(/2 to 5 kg/));
+    await userEvent.click(arrived);
+    await waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes.map(({ request, body }) => [request, body])).toEqual([
+      ['PATCH /admin/orders/1', { courierFeeEgp: '190' }],
+      [STATUS, { status: 'arrived' }],
+    ]);
+  });
+
+  it('takes a typed fee above 5 kg', async () => {
+    const { changes } = open(
+      pricedOrder({ status: 'ordered', city: 'cairo' }),
+      { 'PATCH /admin/orders/1': {}, [STATUS]: {} },
+    );
+    await userEvent.click(await screen.findByLabelText(/Above 5 kg/));
+    const arrived = await button('Mark arrived');
+    expect(arrived).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Delivery fee in EGP'), '260');
+    await userEvent.click(arrived);
+    await waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes[0].body).toEqual({ courierFeeEgp: '260' });
+  });
+
+  it('marks an Alexandria order arrived without asking for a weight', async () => {
+    const { changes } = open(pricedOrder({ status: 'ordered' }), {
+      [STATUS]: {},
+    });
+    await userEvent.click(await button('Mark arrived'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ status: 'arrived' });
+  });
+
+  it.each([
+    ['courier', 'Mark out for delivery', 'out_for_delivery'],
+    ['pickup', 'Mark ready for pickup', 'ready_for_pickup'],
+  ] as const)('sends it by %s', async (deliveryMethod, name, status) => {
+    const { changes } = open(
+      pricedOrder({ status: 'arrived', deliveryMethod }),
+      { [STATUS]: {} },
+    );
+    await userEvent.click(await button(name));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ status });
+  });
+
+  it('is delivered only once the balance is paid', async () => {
+    const answers: Record<string, unknown> = {
+      [ORDER]: pricedOrder({
+        status: 'out_for_delivery',
+        deliveryMethod: 'courier',
+        balanceEgp: '1617.00',
+      }),
+    };
+    openDashboard('/admin/orders/1', answers);
+    expect(
+      await screen.findByText(/pays the remaining 1,617 EGP/),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Mark delivered' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('asks once more before cancelling', async () => {
+    const { changes } = open(newOrder(), { [PREVIEW]: preview, [STATUS]: {} });
+    await userEvent.click(await button('Cancel this order'));
+    expect(changes).toHaveLength(0);
+    await userEvent.click(await button('Yes, cancel it'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ status: 'cancelled' });
+  });
+
+  it('records money sent back', async () => {
+    const { changes } = open(
+      pricedOrder({
+        status: 'cancelled',
+        paidEgp: '693.00',
+        balanceEgp: '-693.00',
+      }),
+      { 'POST /admin/orders/1/refunds': {} },
+    );
+    expect(await screen.findByText('You owe Mariam 693 EGP')).toBeVisible();
+    const record = await button('Record the refund');
+    await userEvent.click(record);
+    expect(changes).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Out of stock');
+    await userEvent.type(
+      screen.getByLabelText('InstaPay reference'),
+      'TEST1234',
+    );
+    await userEvent.click(record);
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({
+      amountEgp: '693',
+      reason: 'Out of stock',
+      instapayReference: 'TEST1234',
+    });
+  });
+});
+
+describe('The items of an order', () => {
+  it('takes pieces off, counting the ones already gone', async () => {
+    const order = pricedOrder({ status: 'ordered' });
+    order.items[0] = {
+      ...order.items[0],
+      quantity: 3,
+      removedQuantity: 1,
+      removedReason: 'out_of_stock',
+    };
+    const { changes } = open(order, {
+      'POST /admin/orders/1/items/11/remove': {},
+    });
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: 'Take item 1 off' }))[0],
+    );
+    // Wrong and damaged can only be known once it has arrived.
+    expect(screen.getByLabelText('Reason')).not.toHaveTextContent('Damaged');
+    await userEvent.selectOptions(screen.getByLabelText('Pieces'), '2');
+    await userEvent.click(await button('Take off'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({
+      removedQuantity: 3,
+      reason: 'out_of_stock',
+    });
+  });
+
+  it.each(['arrived', 'out_for_delivery', 'ready_for_pickup'] as const)(
+    'offers to take off a wrong or damaged item once %s',
+    async (status) => {
+      open(pricedOrder({ status }));
+      expect((await screen.findAllByText('Wrong or damaged'))[0]).toBeVisible();
+      expect(screen.queryByText('Out of stock')).not.toBeInTheDocument();
+    },
+  );
+
+  it('enters the items of a cart, then sets their prices', async () => {
+    const cart = newOrder({
+      cartUrl: 'https://onelink.shein.com/65/cart',
+      items: [],
+      estimatedItemsEgp: null,
+    });
+    const { changes } = open(cart, {
+      'PUT /admin/orders/1/cart-items': {},
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Open the cart' }),
+    ).toHaveAttribute('href', cart.cartUrl);
+    expect(
+      screen.queryByRole('button', { name: 'Confirm price' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(await button('Save the items'));
+    expect(changes).toHaveLength(0);
+    expect(screen.getByLabelText('What it is')).toBeInvalid();
+
+    await userEvent.type(screen.getByLabelText('What it is'), 'Pink dress');
+    await userEvent.type(screen.getByLabelText('Original price in AED'), '100');
+    await userEvent.type(screen.getByLabelText('Price after discount'), '50');
+    await userEvent.click(await button('Save the items'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({
+      items: [
+        {
+          description: 'Pink dress',
+          quantity: 1,
+          originalPriceAed: '100',
+          discountedPriceAed: '50',
+        },
+      ],
+    });
+  });
+
+  it('warns that changing a priced cart takes the price back', async () => {
+    const order = pricedOrder({ cartUrl: 'https://onelink.shein.com/65/cart' });
+    order.items = order.items.map((item) => ({
+      ...item,
+      description: `Thing ${item.id}`,
+    }));
+    open(order);
+    await userEvent.click(await button('Change the cart items'));
+    expect(
+      screen.getByText(/loses this price until you confirm it again/),
+    ).toBeVisible();
+    expect(screen.getAllByLabelText('What it is')[0]).toHaveValue('Thing 11');
+  });
+});
+
+describe('The customer', () => {
+  it('sends only what was changed', async () => {
+    const { changes } = open(pricedOrder(), { 'PATCH /admin/orders/1': {} });
+    await userEvent.click(await button('Change details'));
+    await retype(screen.getByLabelText('Name'), 'Mariam Adel');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ contactName: 'Mariam Adel' });
+  });
+
+  it('chooses delivery for a customer who asked by message', async () => {
+    const { changes } = open(pricedOrder({ status: 'arrived' }), {
+      'PATCH /admin/orders/1': {},
+    });
+    await userEvent.click(await button('Change details'));
+    await userEvent.selectOptions(
+      screen.getByLabelText('Delivery or pickup'),
+      'courier',
+    );
+    await userEvent.click(await button('Save details'));
+    expect(changes).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText('Address'), '1 Test Street');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({
+      deliveryMethod: 'courier',
+      address: '1 Test Street',
+    });
+  });
+
+  it('opens WhatsApp with the message, as Karen edited it', async () => {
+    open(pricedOrder());
+    const text = await screen.findByLabelText('Message');
+    await retype(text, 'Hello');
+    expect(screen.getByRole('link', { name: 'Open WhatsApp' })).toHaveAttribute(
+      'href',
+      'https://wa.me/201012345678?text=Hello',
+    );
+  });
+});
+
+describe('The orders list', () => {
+  const LIST = 'GET /admin/orders?page=1';
+  const found = (...orders: AdminOrder[]) => ({
+    orders,
+    page: 1,
+    pageSize: 20,
+    total: orders.length,
+  });
+
+  it('shows what needs doing, and filters by it', async () => {
+    openDashboard('/admin', {
+      'GET /admin/orders/needs': { ...NO_NEEDS, price: 2 },
+      [LIST]: found(pricedOrder({ contactName: 'Nour' }), newOrder()),
+      'GET /admin/orders?page=1&need=price': found(newOrder()),
+    });
+    expect(await screen.findByRole('link', { name: /Nour/ })).toHaveTextContent(
+      '2,310 EGP',
+    );
+    await userEvent.click(await button(/2\s*to price/));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: /Nour/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('link', { name: /Mariam/ })).toHaveAttribute(
+      'href',
+      '/admin/orders/1',
+    );
+  });
+
+  it('starts again at page 1 when a filter changes', async () => {
+    const { reads } = openDashboard('/admin?page=2', {
+      'GET /admin/orders?page=2': { ...found(newOrder()), page: 2, total: 21 },
+      'GET /admin/orders?page=1&status=quoted': found(),
+    });
+    await screen.findByRole('link', { name: /Mariam/ });
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'quoted');
+    expect(await screen.findByText(/No orders/)).toBeVisible();
+    expect(reads.at(-1)?.request).toBe(
+      'GET /admin/orders?page=1&status=quoted',
+    );
+  });
+
+  it('says that a cart still needs its items', async () => {
+    openDashboard('/admin', {
+      [LIST]: found(
+        newOrder({
+          cartUrl: 'https://onelink.shein.com/65/cart',
+          estimatedItemsEgp: null,
+        }),
+      ),
+    });
+    expect(await screen.findByText('Enter the cart items')).toBeVisible();
+  });
+});
+
+function batch(change: object) {
+  return {
+    id: 3,
+    name: 'January',
+    orderDate: '2027-01-10',
+    status: 'open',
+    notes: null,
+    orderCount: 0,
+    ...change,
+  };
+}

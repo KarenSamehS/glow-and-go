@@ -1,22 +1,12 @@
-import { useEffect, useRef } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
+import { usePageStart } from './use-page-start.ts';
 
 const navLink =
   'inline-block py-2.5 font-semibold decoration-hotpink decoration-3 underline-offset-[6px] hover:underline aria-[current=page]:underline';
 
 /** The header around every customer page. */
 export function SiteLayout() {
-  const { pathname } = useLocation();
-  const main = useRef<HTMLElement>(null);
-  const shownPath = useRef(pathname);
-
-  // A new page starts at its top, for eyes and for screen readers.
-  useEffect(() => {
-    if (shownPath.current === pathname) return;
-    shownPath.current = pathname;
-    window.scrollTo(0, 0);
-    main.current?.focus({ preventScroll: true });
-  }, [pathname]);
+  const main = usePageStart();
 
   return (
     <>

@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** the customer pages of week 8 of 10 are done. On the site, customers can place an order, track it, pay and choose delivery or pickup. Through the API, the owner can log in, confirm prices, group orders into batches, track what each batch cost and earned, check InstaPay payments, record refunds and move orders along to delivery. Next is the owner's dashboard.
+**Status:** weeks 1 to 8 of 10 are done. On the site, customers can place an order, track it, pay and choose delivery or pickup. The owner runs everything else from the dashboard. Next is putting it online.
 
 ## What is in here
 
@@ -20,6 +20,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `web/src/order/`           | The order form                                         |
 | `web/src/track/`           | Tracking an order, paying and choosing delivery        |
+| `web/src/admin/`           | The owner's dashboard                                  |
 | `web/src/index.css`        | The brand colors and fonts, for Tailwind               |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
@@ -39,6 +40,7 @@ The first start takes longer, because it downloads the images and packages.
 | Address                               | What you see                                  |
 | ------------------------------------- | --------------------------------------------- |
 | <http://localhost:5173>               | The site                                      |
+| <http://localhost:5173/admin>         | The owner's dashboard                         |
 | <http://localhost:3000/api/v1/health> | `{"status":"ok"}` from the API                |
 | <http://localhost:3000/api/docs>      | Every API endpoint, to read and try (Swagger) |
 | <http://localhost:8080>               | Adminer, for looking at the database          |
@@ -95,9 +97,26 @@ The page shows one next step at a time: wait for the price, pay the deposit, cho
 
 The page tells customers the rules on cancelling and refunds before they pay. To change the text, edit `web/src/track/PaymentCard.tsx`, and `web/src/track/NextStep.tsx` for the 24 hours to report a problem.
 
+## The dashboard
+
+Open <http://localhost:5173/admin> and log in with the account that `docker compose up` creates. Its email and password are `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `docker-compose.yml`, and work only on your computer.
+
+| Page     | What the owner does there                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| Orders   | Finds orders, enters a cart's items, confirms prices, moves orders along, sends refunds                  |
+| Payments | Compares each screenshot with InstaPay, then confirms or rejects it                                      |
+| Batches  | Puts items in SHEIN orders, types the rate, the AED paid and the weight charges, and sees the profit     |
+| Settings | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
+
+- **Prices:** typing another price marks the item as heavy, because the API takes typed prices only for heavy items. The API works out every total, so the page never disagrees with what is saved.
+- **WhatsApp messages** are in `web/src/admin/orders/messages.ts`. The button opens WhatsApp with the text written; nothing is sent until the owner presses send. The link goes to the tracking page, where the customer types the order number and phone.
+- **The access token** is kept in memory only. A reload gets a new one with the refresh cookie.
+
+The sections below describe the API behind these pages.
+
 ## Admin login
 
-To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/admin/auth/login`, then **Try it out** and **Execute**. The example is the account that `docker compose up` creates. Copy the `accessToken` from the answer, choose **Authorize** at the top of the page and paste it. The admin endpoints now work.
+To try it without the dashboard, open <http://localhost:3000/api/docs>, choose `POST /api/v1/admin/auth/login`, then **Try it out** and **Execute**. The example is the account that `docker compose up` creates. Copy the `accessToken` from the answer, choose **Authorize** at the top of the page and paste it. The admin endpoints now work.
 
 - **The access token** goes with every admin request and lasts 15 minutes.
 - **The refresh token** gets a new access token, so the owner logs in once every 7 days. It is in a cookie that scripts cannot read, and the database holds only its hash.
