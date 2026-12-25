@@ -73,7 +73,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Starts everything the way the README says to, then checks each part answers.
+  # Starts everything the way docs/guide.md says to, then checks each part answers.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -99,6 +99,13 @@ jobs:
         run: |
           docker compose exec -T postgres psql -h 127.0.0.1 -U glow -d glow_and_go -tAc "select 'seeded' from admin_users, exchange_rates, settings where key = 'deposit_percent'" | grep -x seeded
           curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8080/
+      - name: The made-up orders from the README, on an empty database
+        run: |
+          docker compose stop api
+          docker compose exec -T postgres dropdb -U glow --force glow_and_go
+          docker compose start api
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health | grep '"ok"'
+          docker compose exec -T api npm run demo
       - if: failure()
         run: docker compose logs
 

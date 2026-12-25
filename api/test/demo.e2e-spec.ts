@@ -53,7 +53,7 @@ describe('The demo (e2e)', () => {
     await fillDemo(prisma, url, admin);
 
     // If this fails because the API was meant to change, record it again. See
-    // "The demo" in README.md.
+    // "The demo" in docs/guide.md.
     const saved: unknown = JSON.parse(readFileSync(FILE, 'utf8'));
     expect(lasting(await recordDemo(admin))).toEqual(lasting(saved));
 

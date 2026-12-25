@@ -1,6 +1,6 @@
 /**
  * Fills the app on this computer with made-up orders. With "--record <file>" it
- * also saves what the public demo shows. See "The demo" in README.md.
+ * also saves what the public demo shows. See "The demo" in docs/guide.md.
  */
 import 'dotenv/config';
 import { writeFileSync } from 'node:fs';

@@ -5,7 +5,7 @@ services:
   - type: web
     name: glow-and-go
     runtime: docker
-    # Free sleeps after 15 quiet minutes. See "The live site" in README.md.
+    # Free sleeps after 15 quiet minutes. See "The live site" in docs/guide.md.
     plan: free
     # The closest to Egypt. It cannot be changed later. Neon is there too.
     region: frankfurt

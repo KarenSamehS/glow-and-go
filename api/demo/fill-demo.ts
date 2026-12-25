@@ -208,7 +208,7 @@ export async function fillDemo(
   await admin('POST', '/admin/exchange-rates', { aedToEgp: CUSTOMER_RATE });
 
   // The first batch: everything in it is delivered.
-  const first = await newBatch('Demo batch 1', 3);
+  const first = await newBatch('Demo order 1', 3);
   const salma = await place('Salma', 'alexandria', [
     item(1, '120', '90', 'M', 'Black'),
     item(2, '35', '35', 'One size', 'Gold'),
@@ -242,7 +242,7 @@ export async function fillDemo(
   await hoursPass(24 * 9);
 
   // The second batch: in Egypt, on its way to the customers.
-  const second = await newBatch('Demo batch 2', 4);
+  const second = await newBatch('Demo order 2', 4);
   const habiba = await place('Habiba', 'alexandria', 'cart');
   await hoursPass(4);
   await admin('PUT', `/admin/orders/${habiba.id}/cart-items`, {
@@ -300,7 +300,7 @@ export async function fillDemo(
   await hoursPass(24 * 8);
 
   // The third batch: still open.
-  await newBatch('Demo batch 3', 6);
+  await newBatch('Demo order 3', 6);
   await admin('PATCH', `/admin/batches/${second}`, { status: 'arrived' });
   await admin('POST', `/admin/batches/${second}/weight-charges`, {
     amountEgp: '410',

@@ -4,7 +4,7 @@
       "orders": [
         {
           "id": 10,
-          "orderNumber": "GG-MD66QP",
+          "orderNumber": "GG-8TQCH5",
           "status": "requested",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -19,11 +19,11 @@
           "paidEgp": "0.00",
           "refundedEgp": "0.00",
           "balanceEgp": null,
-          "createdAt": "2026-12-25T18:16:36.664Z"
+          "createdAt": "2026-12-25T18:17:48.208Z"
         },
         {
           "id": 9,
-          "orderNumber": "GG-ZWUSCW",
+          "orderNumber": "GG-JAZTFK",
           "status": "requested",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -38,11 +38,11 @@
           "paidEgp": "0.00",
           "refundedEgp": "0.00",
           "balanceEgp": null,
-          "createdAt": "2026-12-25T17:16:36.634Z"
+          "createdAt": "2026-12-25T17:17:48.179Z"
         },
         {
           "id": 8,
-          "orderNumber": "GG-7PSVWV",
+          "orderNumber": "GG-J33282",
           "status": "quoted",
           "quoteExpired": false,
           "paymentInReview": true,
@@ -58,16 +58,16 @@
             "deliveryFeeEgp": null,
             "totalEgp": "1190.00",
             "depositEgp": "298.00",
-            "expiresAt": "2026-12-26T15:16:36.563Z"
+            "expiresAt": "2026-12-26T15:17:48.113Z"
           },
           "paidEgp": "0.00",
           "refundedEgp": "0.00",
           "balanceEgp": "1190.00",
-          "createdAt": "2026-12-25T15:16:36.542Z"
+          "createdAt": "2026-12-25T15:17:48.091Z"
         },
         {
           "id": 7,
-          "orderNumber": "GG-8F5FW9",
+          "orderNumber": "GG-R9HHVD",
           "status": "quoted",
           "quoteExpired": true,
           "paymentInReview": false,
@@ -83,16 +83,16 @@
             "deliveryFeeEgp": null,
             "totalEgp": "638.00",
             "depositEgp": "160.00",
-            "expiresAt": "2026-12-25T04:16:36.407Z"
+            "expiresAt": "2026-12-25T04:17:47.960Z"
           },
           "paidEgp": "0.00",
           "refundedEgp": "0.00",
           "balanceEgp": "638.00",
-          "createdAt": "2026-12-24T04:16:36.384Z"
+          "createdAt": "2026-12-24T04:17:47.937Z"
         },
         {
           "id": 6,
-          "orderNumber": "GG-UWJ2AT",
+          "orderNumber": "GG-HDXF6D",
           "status": "deposit_paid",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -102,7 +102,7 @@
           "deliveryMethod": null,
           "batch": {
             "id": 3,
-            "name": "Demo batch 3"
+            "name": "Demo order 3"
           },
           "cartUrl": null,
           "estimatedItemsEgp": "1228.00",
@@ -111,16 +111,16 @@
             "deliveryFeeEgp": null,
             "totalEgp": "1228.00",
             "depositEgp": "307.00",
-            "expiresAt": "2026-12-25T04:16:36.367Z"
+            "expiresAt": "2026-12-25T04:17:47.920Z"
           },
           "paidEgp": "307.00",
           "refundedEgp": "0.00",
           "balanceEgp": "921.00",
-          "createdAt": "2026-12-24T00:16:36.329Z"
+          "createdAt": "2026-12-24T00:17:47.886Z"
         },
         {
           "id": 5,
-          "orderNumber": "GG-UCM8YP",
+          "orderNumber": "GG-BJPJ46",
           "status": "arrived",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -130,7 +130,7 @@
           "deliveryMethod": null,
           "batch": {
             "id": 2,
-            "name": "Demo batch 2"
+            "name": "Demo order 2"
           },
           "cartUrl": null,
           "estimatedItemsEgp": "2236.00",
@@ -139,16 +139,16 @@
             "deliveryFeeEgp": null,
             "totalEgp": "2436.00",
             "depositEgp": "609.00",
-            "expiresAt": "2026-12-12T19:16:35.541Z"
+            "expiresAt": "2026-12-12T19:17:47.127Z"
           },
           "paidEgp": "609.00",
           "refundedEgp": "0.00",
           "balanceEgp": "1827.00",
-          "createdAt": "2026-12-11T16:16:35.471Z"
+          "createdAt": "2026-12-11T16:17:47.061Z"
         },
         {
           "id": 4,
-          "orderNumber": "GG-NST5HG",
+          "orderNumber": "GG-Z9D24S",
           "status": "out_for_delivery",
           "quoteExpired": false,
           "paymentInReview": true,
@@ -158,7 +158,7 @@
           "deliveryMethod": "courier",
           "batch": {
             "id": 2,
-            "name": "Demo batch 2"
+            "name": "Demo order 2"
           },
           "cartUrl": null,
           "estimatedItemsEgp": "990.00",
@@ -167,16 +167,16 @@
             "deliveryFeeEgp": "50.00",
             "totalEgp": "1040.00",
             "depositEgp": "248.00",
-            "expiresAt": "2026-12-12T19:16:35.513Z"
+            "expiresAt": "2026-12-12T19:17:47.099Z"
           },
           "paidEgp": "248.00",
           "refundedEgp": "0.00",
           "balanceEgp": "792.00",
-          "createdAt": "2026-12-11T16:16:35.454Z"
+          "createdAt": "2026-12-11T16:17:47.048Z"
         },
         {
           "id": 3,
-          "orderNumber": "GG-FPATCS",
+          "orderNumber": "GG-VDDZ3U",
           "status": "arrived",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -186,7 +186,7 @@
           "deliveryMethod": null,
           "batch": {
             "id": 2,
-            "name": "Demo batch 2"
+            "name": "Demo order 2"
           },
           "cartUrl": "https://onelink.shein.com/demo-cart-3",
           "estimatedItemsEgp": "1168.00",
@@ -195,16 +195,16 @@
             "deliveryFeeEgp": null,
             "totalEgp": "1168.00",
             "depositEgp": "292.00",
-            "expiresAt": "2026-12-12T16:16:35.432Z"
+            "expiresAt": "2026-12-12T16:17:47.033Z"
           },
           "paidEgp": "292.00",
           "refundedEgp": "0.00",
           "balanceEgp": "876.00",
-          "createdAt": "2026-12-11T12:16:35.365Z"
+          "createdAt": "2026-12-11T12:17:46.977Z"
         },
         {
           "id": 2,
-          "orderNumber": "GG-XPFVRK",
+          "orderNumber": "GG-4CSYJ5",
           "status": "delivered",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -214,7 +214,7 @@
           "deliveryMethod": "courier",
           "batch": {
             "id": 1,
-            "name": "Demo batch 1"
+            "name": "Demo order 1"
           },
           "cartUrl": null,
           "estimatedItemsEgp": "2530.00",
@@ -223,16 +223,16 @@
             "deliveryFeeEgp": "100.00",
             "totalEgp": "2530.00",
             "depositEgp": "720.00",
-            "expiresAt": "2026-11-30T18:16:34.966Z"
+            "expiresAt": "2026-11-30T18:17:46.629Z"
           },
           "paidEgp": "2530.00",
           "refundedEgp": "0.00",
           "balanceEgp": "0.00",
-          "createdAt": "2026-11-29T15:16:34.853Z"
+          "createdAt": "2026-11-29T15:17:46.528Z"
         },
         {
           "id": 1,
-          "orderNumber": "GG-EY425F",
+          "orderNumber": "GG-95VEYN",
           "status": "delivered",
           "quoteExpired": false,
           "paymentInReview": false,
@@ -242,7 +242,7 @@
           "deliveryMethod": "courier",
           "batch": {
             "id": 1,
-            "name": "Demo batch 1"
+            "name": "Demo order 1"
           },
           "cartUrl": null,
           "estimatedItemsEgp": "1720.00",
@@ -251,12 +251,12 @@
             "deliveryFeeEgp": "50.00",
             "totalEgp": "1770.00",
             "depositEgp": "430.00",
-            "expiresAt": "2026-11-30T18:16:34.917Z"
+            "expiresAt": "2026-11-30T18:17:46.586Z"
           },
           "paidEgp": "1770.00",
           "refundedEgp": "0.00",
           "balanceEgp": "0.00",
-          "createdAt": "2026-11-29T13:16:34.794Z"
+          "createdAt": "2026-11-29T13:17:46.468Z"
         }
       ],
       "page": 1,
@@ -280,12 +280,12 @@
           "confirmedEgp": null,
           "instapayReference": "DEMO-4-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-25T17:16:36.623Z",
+          "submittedAt": "2026-12-25T17:17:48.168Z",
           "reviewedBy": null,
           "reviewedAt": null,
           "order": {
             "id": 4,
-            "orderNumber": "GG-NST5HG",
+            "orderNumber": "GG-Z9D24S",
             "status": "out_for_delivery",
             "contactName": "Farida",
             "contactPhone": "+2010040000",
@@ -300,12 +300,12 @@
           "confirmedEgp": null,
           "instapayReference": "DEMO-8-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-25T17:16:36.607Z",
+          "submittedAt": "2026-12-25T17:17:48.152Z",
           "reviewedBy": null,
           "reviewedAt": null,
           "order": {
             "id": 8,
-            "orderNumber": "GG-7PSVWV",
+            "orderNumber": "GG-J33282",
             "status": "quoted",
             "contactName": "Malak",
             "contactPhone": "+2010080000",
@@ -320,12 +320,12 @@
           "confirmedEgp": "307.00",
           "instapayReference": "DEMO-6-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-24T22:16:36.448Z",
+          "submittedAt": "2026-12-24T22:17:47.998Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-24T23:16:36.490Z",
+          "reviewedAt": "2026-12-24T23:17:48.038Z",
           "order": {
             "id": 6,
-            "orderNumber": "GG-UWJ2AT",
+            "orderNumber": "GG-HDXF6D",
             "status": "deposit_paid",
             "contactName": "Jana",
             "contactPhone": "+2010060000",
@@ -340,12 +340,12 @@
           "confirmedEgp": "1810.00",
           "instapayReference": "DEMO-2-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-13T08:16:35.972Z",
+          "submittedAt": "2026-12-13T08:17:47.528Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-13T09:16:36.036Z",
+          "reviewedAt": "2026-12-13T09:17:47.589Z",
           "order": {
             "id": 2,
-            "orderNumber": "GG-XPFVRK",
+            "orderNumber": "GG-4CSYJ5",
             "status": "delivered",
             "contactName": "Nour",
             "contactPhone": "+2010020000",
@@ -360,12 +360,12 @@
           "confirmedEgp": "1340.00",
           "instapayReference": "DEMO-1-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-13T08:16:35.955Z",
+          "submittedAt": "2026-12-13T08:17:47.513Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-13T09:16:36.011Z",
+          "reviewedAt": "2026-12-13T09:17:47.565Z",
           "order": {
             "id": 1,
-            "orderNumber": "GG-EY425F",
+            "orderNumber": "GG-95VEYN",
             "status": "delivered",
             "contactName": "Salma",
             "contactPhone": "+2010010000",
@@ -380,12 +380,12 @@
           "confirmedEgp": "609.00",
           "instapayReference": "DEMO-5-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.615Z",
+          "submittedAt": "2026-12-12T01:17:47.202Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.725Z",
+          "reviewedAt": "2026-12-12T03:17:47.298Z",
           "order": {
             "id": 5,
-            "orderNumber": "GG-UCM8YP",
+            "orderNumber": "GG-BJPJ46",
             "status": "arrived",
             "contactName": "Mariam",
             "contactPhone": "+2010050000",
@@ -400,12 +400,12 @@
           "confirmedEgp": "248.00",
           "instapayReference": "DEMO-4-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.598Z",
+          "submittedAt": "2026-12-12T01:17:47.185Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.690Z",
+          "reviewedAt": "2026-12-12T03:17:47.268Z",
           "order": {
             "id": 4,
-            "orderNumber": "GG-NST5HG",
+            "orderNumber": "GG-Z9D24S",
             "status": "out_for_delivery",
             "contactName": "Farida",
             "contactPhone": "+2010040000",
@@ -420,12 +420,12 @@
           "confirmedEgp": "292.00",
           "instapayReference": "DEMO-3-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.583Z",
+          "submittedAt": "2026-12-12T01:17:47.171Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.656Z",
+          "reviewedAt": "2026-12-12T03:17:47.237Z",
           "order": {
             "id": 3,
-            "orderNumber": "GG-FPATCS",
+            "orderNumber": "GG-VDDZ3U",
             "status": "arrived",
             "contactName": "Habiba",
             "contactPhone": "+2010030000",
@@ -440,12 +440,12 @@
           "confirmedEgp": "720.00",
           "instapayReference": "DEMO-2-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-11-29T23:16:35.060Z",
+          "submittedAt": "2026-11-29T23:17:46.706Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-11-30T00:16:35.160Z",
+          "reviewedAt": "2026-11-30T00:17:46.788Z",
           "order": {
             "id": 2,
-            "orderNumber": "GG-XPFVRK",
+            "orderNumber": "GG-4CSYJ5",
             "status": "delivered",
             "contactName": "Nour",
             "contactPhone": "+2010020000",
@@ -460,12 +460,12 @@
           "confirmedEgp": "430.00",
           "instapayReference": "DEMO-1-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-11-29T23:16:35.036Z",
+          "submittedAt": "2026-11-29T23:17:46.687Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-11-30T00:16:35.112Z",
+          "reviewedAt": "2026-11-30T00:17:46.747Z",
           "order": {
             "id": 1,
-            "orderNumber": "GG-EY425F",
+            "orderNumber": "GG-95VEYN",
             "status": "delivered",
             "contactName": "Salma",
             "contactPhone": "+2010010000",
@@ -490,13 +490,13 @@
       {
         "id": 2,
         "aedToEgp": "10",
-        "effectiveFrom": "2026-11-29T13:16:34.730Z"
+        "effectiveFrom": "2026-11-29T13:17:46.401Z"
       }
     ],
     "/admin/batches": [
       {
         "id": 3,
-        "name": "Demo batch 3",
+        "name": "Demo order 3",
         "orderDate": "2026-12-29",
         "status": "open",
         "notes": null,
@@ -504,7 +504,7 @@
       },
       {
         "id": 2,
-        "name": "Demo batch 2",
+        "name": "Demo order 2",
         "orderDate": "2026-12-15",
         "status": "arrived",
         "notes": "The bag came in its own parcel.",
@@ -512,7 +512,7 @@
       },
       {
         "id": 1,
-        "name": "Demo batch 1",
+        "name": "Demo order 1",
         "orderDate": "2026-12-02",
         "status": "closed",
         "notes": null,
@@ -522,14 +522,14 @@
     "/admin/batches/3/profit": {
       "batch": {
         "id": 3,
-        "name": "Demo batch 3"
+        "name": "Demo order 3"
       },
       "aedToEgp": null,
       "items": [
         {
           "id": 11,
           "orderId": 6,
-          "orderNumber": "GG-UWJ2AT",
+          "orderNumber": "GG-HDXF6D",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-6-1.html",
           "cartUrl": null,
@@ -545,7 +545,7 @@
         {
           "id": 12,
           "orderId": 6,
-          "orderNumber": "GG-UWJ2AT",
+          "orderNumber": "GG-HDXF6D",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-6-2.html",
           "cartUrl": null,
@@ -574,14 +574,14 @@
     "/admin/batches/2/profit": {
       "batch": {
         "id": 2,
-        "name": "Demo batch 2"
+        "name": "Demo order 2"
       },
       "aedToEgp": "9.2",
       "items": [
         {
           "id": 6,
           "orderId": 3,
-          "orderNumber": "GG-FPATCS",
+          "orderNumber": "GG-VDDZ3U",
           "description": "Floral midi dress",
           "sheinUrl": null,
           "cartUrl": "https://onelink.shein.com/demo-cart-3",
@@ -597,7 +597,7 @@
         {
           "id": 7,
           "orderId": 3,
-          "orderNumber": "GG-FPATCS",
+          "orderNumber": "GG-VDDZ3U",
           "description": "Hair clips, set of 6",
           "sheinUrl": null,
           "cartUrl": "https://onelink.shein.com/demo-cart-3",
@@ -613,7 +613,7 @@
         {
           "id": 8,
           "orderId": 4,
-          "orderNumber": "GG-NST5HG",
+          "orderNumber": "GG-Z9D24S",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-4-1.html",
           "cartUrl": null,
@@ -629,7 +629,7 @@
         {
           "id": 9,
           "orderId": 5,
-          "orderNumber": "GG-UCM8YP",
+          "orderNumber": "GG-BJPJ46",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-5-1.html",
           "cartUrl": null,
@@ -645,7 +645,7 @@
         {
           "id": 10,
           "orderId": 5,
-          "orderNumber": "GG-UCM8YP",
+          "orderNumber": "GG-BJPJ46",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-5-2.html",
           "cartUrl": null,
@@ -664,7 +664,7 @@
           "id": 2,
           "amountEgp": "410.00",
           "note": null,
-          "createdAt": "2026-12-23T21:16:36.240Z"
+          "createdAt": "2026-12-23T21:17:47.794Z"
         }
       ],
       "toldEgp": "4594.00",
@@ -681,14 +681,14 @@
     "/admin/batches/1/profit": {
       "batch": {
         "id": 1,
-        "name": "Demo batch 1"
+        "name": "Demo order 1"
       },
       "aedToEgp": "9.2",
       "items": [
         {
           "id": 1,
           "orderId": 1,
-          "orderNumber": "GG-EY425F",
+          "orderNumber": "GG-95VEYN",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-1-1.html",
           "cartUrl": null,
@@ -704,7 +704,7 @@
         {
           "id": 2,
           "orderId": 1,
-          "orderNumber": "GG-EY425F",
+          "orderNumber": "GG-95VEYN",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-1-2.html",
           "cartUrl": null,
@@ -720,7 +720,7 @@
         {
           "id": 3,
           "orderId": 2,
-          "orderNumber": "GG-XPFVRK",
+          "orderNumber": "GG-4CSYJ5",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-2-1.html",
           "cartUrl": null,
@@ -736,7 +736,7 @@
         {
           "id": 4,
           "orderId": 2,
-          "orderNumber": "GG-XPFVRK",
+          "orderNumber": "GG-4CSYJ5",
           "description": null,
           "sheinUrl": "https://ar.shein.com/demo-item-2-2.html",
           "cartUrl": null,
@@ -755,7 +755,7 @@
           "id": 1,
           "amountEgp": "320.00",
           "note": "First shipment",
-          "createdAt": "2026-12-12T03:16:35.763Z"
+          "createdAt": "2026-12-12T03:17:47.328Z"
         }
       ],
       "toldEgp": "4150.00",
@@ -771,7 +771,7 @@
     },
     "/admin/orders/10": {
       "id": 10,
-      "orderNumber": "GG-MD66QP",
+      "orderNumber": "GG-8TQCH5",
       "status": "requested",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -786,7 +786,7 @@
       "paidEgp": "0.00",
       "refundedEgp": "0.00",
       "balanceEgp": null,
-      "createdAt": "2026-12-25T18:16:36.664Z",
+      "createdAt": "2026-12-25T18:17:48.208Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -801,13 +801,13 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-25T18:16:36.664Z"
+          "at": "2026-12-25T18:17:48.208Z"
         }
       ]
     },
     "/admin/orders/9": {
       "id": 9,
-      "orderNumber": "GG-ZWUSCW",
+      "orderNumber": "GG-JAZTFK",
       "status": "requested",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -822,7 +822,7 @@
       "paidEgp": "0.00",
       "refundedEgp": "0.00",
       "balanceEgp": null,
-      "createdAt": "2026-12-25T17:16:36.634Z",
+      "createdAt": "2026-12-25T17:17:48.179Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -874,13 +874,13 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-25T17:16:36.634Z"
+          "at": "2026-12-25T17:17:48.179Z"
         }
       ]
     },
     "/admin/orders/8": {
       "id": 8,
-      "orderNumber": "GG-7PSVWV",
+      "orderNumber": "GG-J33282",
       "status": "quoted",
       "quoteExpired": false,
       "paymentInReview": true,
@@ -896,12 +896,12 @@
         "deliveryFeeEgp": null,
         "totalEgp": "1190.00",
         "depositEgp": "298.00",
-        "expiresAt": "2026-12-26T15:16:36.563Z"
+        "expiresAt": "2026-12-26T15:17:48.113Z"
       },
       "paidEgp": "0.00",
       "refundedEgp": "0.00",
       "balanceEgp": "1190.00",
-      "createdAt": "2026-12-25T15:16:36.542Z",
+      "createdAt": "2026-12-25T15:17:48.091Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -936,7 +936,7 @@
           "confirmedEgp": null,
           "instapayReference": "DEMO-8-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-25T17:16:36.607Z",
+          "submittedAt": "2026-12-25T17:17:48.152Z",
           "reviewedBy": null,
           "reviewedAt": null
         }
@@ -948,20 +948,20 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-25T15:16:36.542Z"
+          "at": "2026-12-25T15:17:48.091Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-25T15:16:36.567Z"
+          "at": "2026-12-25T15:17:48.116Z"
         }
       ]
     },
     "/admin/orders/7": {
       "id": 7,
-      "orderNumber": "GG-8F5FW9",
+      "orderNumber": "GG-R9HHVD",
       "status": "quoted",
       "quoteExpired": true,
       "paymentInReview": false,
@@ -977,12 +977,12 @@
         "deliveryFeeEgp": null,
         "totalEgp": "638.00",
         "depositEgp": "160.00",
-        "expiresAt": "2026-12-25T04:16:36.407Z"
+        "expiresAt": "2026-12-25T04:17:47.960Z"
       },
       "paidEgp": "0.00",
       "refundedEgp": "0.00",
       "balanceEgp": "638.00",
-      "createdAt": "2026-12-24T04:16:36.384Z",
+      "createdAt": "2026-12-24T04:17:47.937Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -1016,20 +1016,20 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-24T04:16:36.384Z"
+          "at": "2026-12-24T04:17:47.937Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-24T04:16:36.412Z"
+          "at": "2026-12-24T04:17:47.964Z"
         }
       ]
     },
     "/admin/orders/6": {
       "id": 6,
-      "orderNumber": "GG-UWJ2AT",
+      "orderNumber": "GG-HDXF6D",
       "status": "deposit_paid",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -1039,7 +1039,7 @@
       "deliveryMethod": null,
       "batch": {
         "id": 3,
-        "name": "Demo batch 3"
+        "name": "Demo order 3"
       },
       "cartUrl": null,
       "estimatedItemsEgp": "1228.00",
@@ -1048,12 +1048,12 @@
         "deliveryFeeEgp": null,
         "totalEgp": "1228.00",
         "depositEgp": "307.00",
-        "expiresAt": "2026-12-25T04:16:36.367Z"
+        "expiresAt": "2026-12-25T04:17:47.920Z"
       },
       "paidEgp": "307.00",
       "refundedEgp": "0.00",
       "balanceEgp": "921.00",
-      "createdAt": "2026-12-24T00:16:36.329Z",
+      "createdAt": "2026-12-24T00:17:47.886Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -1106,9 +1106,9 @@
           "confirmedEgp": "307.00",
           "instapayReference": "DEMO-6-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-24T22:16:36.448Z",
+          "submittedAt": "2026-12-24T22:17:47.998Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-24T23:16:36.490Z"
+          "reviewedAt": "2026-12-24T23:17:48.038Z"
         }
       ],
       "refunds": [],
@@ -1118,27 +1118,27 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-24T00:16:36.329Z"
+          "at": "2026-12-24T00:17:47.886Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-24T04:16:36.372Z"
+          "at": "2026-12-24T04:17:47.926Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-24T23:16:36.494Z"
+          "at": "2026-12-24T23:17:48.041Z"
         }
       ]
     },
     "/admin/orders/5": {
       "id": 5,
-      "orderNumber": "GG-UCM8YP",
+      "orderNumber": "GG-BJPJ46",
       "status": "arrived",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -1148,7 +1148,7 @@
       "deliveryMethod": null,
       "batch": {
         "id": 2,
-        "name": "Demo batch 2"
+        "name": "Demo order 2"
       },
       "cartUrl": null,
       "estimatedItemsEgp": "2236.00",
@@ -1157,12 +1157,12 @@
         "deliveryFeeEgp": null,
         "totalEgp": "2436.00",
         "depositEgp": "609.00",
-        "expiresAt": "2026-12-12T19:16:35.541Z"
+        "expiresAt": "2026-12-12T19:17:47.127Z"
       },
       "paidEgp": "609.00",
       "refundedEgp": "0.00",
       "balanceEgp": "1827.00",
-      "createdAt": "2026-12-11T16:16:35.471Z",
+      "createdAt": "2026-12-11T16:17:47.061Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -1215,9 +1215,9 @@
           "confirmedEgp": "609.00",
           "instapayReference": "DEMO-5-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.615Z",
+          "submittedAt": "2026-12-12T01:17:47.202Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.725Z"
+          "reviewedAt": "2026-12-12T03:17:47.298Z"
         }
       ],
       "refunds": [],
@@ -1227,41 +1227,41 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-11T16:16:35.471Z"
+          "at": "2026-12-11T16:17:47.061Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-11T19:16:35.548Z"
+          "at": "2026-12-11T19:17:47.134Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-12T03:16:35.729Z"
+          "at": "2026-12-12T03:17:47.302Z"
         },
         {
           "fromStatus": "deposit_paid",
           "toStatus": "ordered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-15T21:16:36.186Z"
+          "at": "2026-12-15T21:17:47.742Z"
         },
         {
           "fromStatus": "ordered",
           "toStatus": "arrived",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-23T21:16:36.284Z"
+          "at": "2026-12-23T21:17:47.841Z"
         }
       ]
     },
     "/admin/orders/4": {
       "id": 4,
-      "orderNumber": "GG-NST5HG",
+      "orderNumber": "GG-Z9D24S",
       "status": "out_for_delivery",
       "quoteExpired": false,
       "paymentInReview": true,
@@ -1271,7 +1271,7 @@
       "deliveryMethod": "courier",
       "batch": {
         "id": 2,
-        "name": "Demo batch 2"
+        "name": "Demo order 2"
       },
       "cartUrl": null,
       "estimatedItemsEgp": "990.00",
@@ -1280,12 +1280,12 @@
         "deliveryFeeEgp": "50.00",
         "totalEgp": "1040.00",
         "depositEgp": "248.00",
-        "expiresAt": "2026-12-12T19:16:35.513Z"
+        "expiresAt": "2026-12-12T19:17:47.099Z"
       },
       "paidEgp": "248.00",
       "refundedEgp": "0.00",
       "balanceEgp": "792.00",
-      "createdAt": "2026-12-11T16:16:35.454Z",
+      "createdAt": "2026-12-11T16:17:47.048Z",
       "address": "3 Demo Street, Alexandria",
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -1320,9 +1320,9 @@
           "confirmedEgp": "248.00",
           "instapayReference": "DEMO-4-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.598Z",
+          "submittedAt": "2026-12-12T01:17:47.185Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.690Z"
+          "reviewedAt": "2026-12-12T03:17:47.268Z"
         },
         {
           "id": 10,
@@ -1332,7 +1332,7 @@
           "confirmedEgp": null,
           "instapayReference": "DEMO-4-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-25T17:16:36.623Z",
+          "submittedAt": "2026-12-25T17:17:48.168Z",
           "reviewedBy": null,
           "reviewedAt": null
         }
@@ -1344,48 +1344,48 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-11T16:16:35.454Z"
+          "at": "2026-12-11T16:17:47.048Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-11T19:16:35.517Z"
+          "at": "2026-12-11T19:17:47.102Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-12T03:16:35.694Z"
+          "at": "2026-12-12T03:17:47.272Z"
         },
         {
           "fromStatus": "deposit_paid",
           "toStatus": "ordered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-15T21:16:36.171Z"
+          "at": "2026-12-15T21:17:47.727Z"
         },
         {
           "fromStatus": "ordered",
           "toStatus": "arrived",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-23T21:16:36.270Z"
+          "at": "2026-12-23T21:17:47.827Z"
         },
         {
           "fromStatus": "arrived",
           "toStatus": "out_for_delivery",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-24T23:16:36.511Z"
+          "at": "2026-12-24T23:17:48.058Z"
         }
       ]
     },
     "/admin/orders/3": {
       "id": 3,
-      "orderNumber": "GG-FPATCS",
+      "orderNumber": "GG-VDDZ3U",
       "status": "arrived",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -1395,7 +1395,7 @@
       "deliveryMethod": null,
       "batch": {
         "id": 2,
-        "name": "Demo batch 2"
+        "name": "Demo order 2"
       },
       "cartUrl": "https://onelink.shein.com/demo-cart-3",
       "estimatedItemsEgp": "1168.00",
@@ -1404,12 +1404,12 @@
         "deliveryFeeEgp": null,
         "totalEgp": "1168.00",
         "depositEgp": "292.00",
-        "expiresAt": "2026-12-12T16:16:35.432Z"
+        "expiresAt": "2026-12-12T16:17:47.033Z"
       },
       "paidEgp": "292.00",
       "refundedEgp": "0.00",
       "balanceEgp": "876.00",
-      "createdAt": "2026-12-11T12:16:35.365Z",
+      "createdAt": "2026-12-11T12:17:46.977Z",
       "address": null,
       "courierFeeEgp": null,
       "aedToEgp": "10",
@@ -1462,9 +1462,9 @@
           "confirmedEgp": "292.00",
           "instapayReference": "DEMO-3-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-12-12T01:16:35.583Z",
+          "submittedAt": "2026-12-12T01:17:47.171Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-12T03:16:35.656Z"
+          "reviewedAt": "2026-12-12T03:17:47.237Z"
         }
       ],
       "refunds": [],
@@ -1474,41 +1474,41 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-12-11T12:16:35.365Z"
+          "at": "2026-12-11T12:17:46.977Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-11T16:16:35.438Z"
+          "at": "2026-12-11T16:17:47.038Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-12T03:16:35.661Z"
+          "at": "2026-12-12T03:17:47.241Z"
         },
         {
           "fromStatus": "deposit_paid",
           "toStatus": "ordered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-15T21:16:36.155Z"
+          "at": "2026-12-15T21:17:47.713Z"
         },
         {
           "fromStatus": "ordered",
           "toStatus": "arrived",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-23T21:16:36.255Z"
+          "at": "2026-12-23T21:17:47.808Z"
         }
       ]
     },
     "/admin/orders/2": {
       "id": 2,
-      "orderNumber": "GG-XPFVRK",
+      "orderNumber": "GG-4CSYJ5",
       "status": "delivered",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -1518,7 +1518,7 @@
       "deliveryMethod": "courier",
       "batch": {
         "id": 1,
-        "name": "Demo batch 1"
+        "name": "Demo order 1"
       },
       "cartUrl": null,
       "estimatedItemsEgp": "2530.00",
@@ -1527,17 +1527,17 @@
         "deliveryFeeEgp": "100.00",
         "totalEgp": "2530.00",
         "depositEgp": "720.00",
-        "expiresAt": "2026-11-30T18:16:34.966Z"
+        "expiresAt": "2026-11-30T18:17:46.629Z"
       },
       "paidEgp": "2530.00",
       "refundedEgp": "0.00",
       "balanceEgp": "0.00",
-      "createdAt": "2026-11-29T15:16:34.853Z",
+      "createdAt": "2026-11-29T15:17:46.528Z",
       "address": "2 Demo Street, Cairo",
       "courierFeeEgp": "100.00",
       "aedToEgp": "10",
       "discountLimitPercent": "15",
-      "deliveredAt": "2026-12-13T09:16:36.067Z",
+      "deliveredAt": "2026-12-13T09:17:47.624Z",
       "items": [
         {
           "id": 3,
@@ -1603,9 +1603,9 @@
           "confirmedEgp": "720.00",
           "instapayReference": "DEMO-2-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-11-29T23:16:35.060Z",
+          "submittedAt": "2026-11-29T23:17:46.706Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-11-30T00:16:35.160Z"
+          "reviewedAt": "2026-11-30T00:17:46.788Z"
         },
         {
           "id": 7,
@@ -1615,9 +1615,9 @@
           "confirmedEgp": "1810.00",
           "instapayReference": "DEMO-2-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-13T08:16:35.972Z",
+          "submittedAt": "2026-12-13T08:17:47.528Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-13T09:16:36.036Z"
+          "reviewedAt": "2026-12-13T09:17:47.589Z"
         }
       ],
       "refunds": [],
@@ -1627,55 +1627,55 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-11-29T15:16:34.853Z"
+          "at": "2026-11-29T15:17:46.528Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-11-29T18:16:34.980Z"
+          "at": "2026-11-29T18:17:46.639Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-11-30T00:16:35.167Z"
+          "at": "2026-11-30T00:17:46.794Z"
         },
         {
           "fromStatus": "deposit_paid",
           "toStatus": "ordered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-02T12:16:35.323Z"
+          "at": "2026-12-02T12:17:46.939Z"
         },
         {
           "fromStatus": "ordered",
           "toStatus": "arrived",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-12T03:16:35.816Z"
+          "at": "2026-12-12T03:17:47.376Z"
         },
         {
           "fromStatus": "arrived",
           "toStatus": "out_for_delivery",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-13T04:16:35.918Z"
+          "at": "2026-12-13T04:17:47.477Z"
         },
         {
           "fromStatus": "out_for_delivery",
           "toStatus": "delivered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-13T09:16:36.070Z"
+          "at": "2026-12-13T09:17:47.627Z"
         }
       ]
     },
     "/admin/orders/1": {
       "id": 1,
-      "orderNumber": "GG-EY425F",
+      "orderNumber": "GG-95VEYN",
       "status": "delivered",
       "quoteExpired": false,
       "paymentInReview": false,
@@ -1685,7 +1685,7 @@
       "deliveryMethod": "courier",
       "batch": {
         "id": 1,
-        "name": "Demo batch 1"
+        "name": "Demo order 1"
       },
       "cartUrl": null,
       "estimatedItemsEgp": "1720.00",
@@ -1694,17 +1694,17 @@
         "deliveryFeeEgp": "50.00",
         "totalEgp": "1770.00",
         "depositEgp": "430.00",
-        "expiresAt": "2026-11-30T18:16:34.917Z"
+        "expiresAt": "2026-11-30T18:17:46.586Z"
       },
       "paidEgp": "1770.00",
       "refundedEgp": "0.00",
       "balanceEgp": "0.00",
-      "createdAt": "2026-11-29T13:16:34.794Z",
+      "createdAt": "2026-11-29T13:17:46.468Z",
       "address": "1 Demo Street, Alexandria",
       "courierFeeEgp": null,
       "aedToEgp": "10",
       "discountLimitPercent": "15",
-      "deliveredAt": "2026-12-13T09:16:36.052Z",
+      "deliveredAt": "2026-12-13T09:17:47.606Z",
       "items": [
         {
           "id": 1,
@@ -1752,9 +1752,9 @@
           "confirmedEgp": "430.00",
           "instapayReference": "DEMO-1-DEPOSIT",
           "rejectNote": null,
-          "submittedAt": "2026-11-29T23:16:35.036Z",
+          "submittedAt": "2026-11-29T23:17:46.687Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-11-30T00:16:35.112Z"
+          "reviewedAt": "2026-11-30T00:17:46.747Z"
         },
         {
           "id": 6,
@@ -1764,9 +1764,9 @@
           "confirmedEgp": "1340.00",
           "instapayReference": "DEMO-1-BALANCE",
           "rejectNote": null,
-          "submittedAt": "2026-12-13T08:16:35.955Z",
+          "submittedAt": "2026-12-13T08:17:47.513Z",
           "reviewedBy": "admin@example.com",
-          "reviewedAt": "2026-12-13T09:16:36.011Z"
+          "reviewedAt": "2026-12-13T09:17:47.565Z"
         }
       ],
       "refunds": [],
@@ -1776,49 +1776,49 @@
           "toStatus": "requested",
           "changedBy": null,
           "note": null,
-          "at": "2026-11-29T13:16:34.794Z"
+          "at": "2026-11-29T13:17:46.468Z"
         },
         {
           "fromStatus": "requested",
           "toStatus": "quoted",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-11-29T18:16:34.929Z"
+          "at": "2026-11-29T18:17:46.601Z"
         },
         {
           "fromStatus": "quoted",
           "toStatus": "deposit_paid",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-11-30T00:16:35.121Z"
+          "at": "2026-11-30T00:17:46.756Z"
         },
         {
           "fromStatus": "deposit_paid",
           "toStatus": "ordered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-02T12:16:35.305Z"
+          "at": "2026-12-02T12:17:46.912Z"
         },
         {
           "fromStatus": "ordered",
           "toStatus": "arrived",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-12T03:16:35.800Z"
+          "at": "2026-12-12T03:17:47.361Z"
         },
         {
           "fromStatus": "arrived",
           "toStatus": "out_for_delivery",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-13T04:16:35.901Z"
+          "at": "2026-12-13T04:17:47.462Z"
         },
         {
           "fromStatus": "out_for_delivery",
           "toStatus": "delivered",
           "changedBy": "admin@example.com",
           "note": null,
-          "at": "2026-12-13T09:16:36.055Z"
+          "at": "2026-12-13T09:17:47.609Z"
         }
       ]
     }

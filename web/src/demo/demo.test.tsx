@@ -27,7 +27,7 @@ it.each([
   ['/demo/admin/orders/9', 'Set the price'],
   ['/demo/admin/orders/10', 'Omar'],
   ['/demo/admin/payments', 'Checked before'],
-  ['/demo/admin/batches', 'Demo batch 1'],
+  ['/demo/admin/batches', 'Demo order 1'],
   ['/demo/admin/batches/1', /First shipment/],
   ['/demo/admin/settings', 'Settings'],
 ])('shows %s without asking the real API', async (path, text) => {
