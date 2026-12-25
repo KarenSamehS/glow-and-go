@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Decimal } from '../common/money';
+import { Decimal, formatMoney } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import type { OrderStatus, RemovedReason } from '../generated/prisma/enums';
 import { PricingService } from '../pricing/pricing.service';
@@ -14,16 +14,17 @@ import { assignBatch } from './assign-batch';
 import type {
   ChangeOrderDto,
   ChangeStatusDto,
-  ConfirmItemPriceDto,
   ConfirmPriceDto,
+  PricePreviewDto,
   RemoveItemDto,
 } from './change-order.dto';
 import { changeDelivery } from './change-delivery';
 import { changeStatus } from './change-status';
-import { type LockedOrder, lockOrder } from './lock-order';
+import { lockOrder } from './lock-order';
 import { markDepositPaid } from './mark-deposit-paid';
 import { getOrderAmounts } from './order-amounts';
 import { isQuoteExpired } from './payment-due';
+import { priceItems } from './price-items';
 import { whyCannotMove } from './status-moves';
 
 const HOUR = 60 * 60 * 1000;
@@ -114,52 +115,12 @@ export class ChangeOrdersService {
       const now = new Date();
       const rate = isQuoteExpired(order, now)
         ? currentRate
-        : await tx.exchangeRate.findUniqueOrThrow({
-            where: { id: order.exchangeRateId },
-          });
-      const discountLimitPercent = body.discountLimitPercent
-        ? new Decimal(body.discountLimitPercent)
-        : order.discountLimitPercent;
-
-      const lineTotalsEgp: Decimal[] = [];
-      for (const [item, price] of matchItems(order.items, body.items)) {
-        const originalPriceAed = new Decimal(
-          price.originalPriceAed ?? item.originalPriceAed,
-        );
-        const discountedPriceAed = new Decimal(
-          price.discountedPriceAed ?? item.discountedPriceAed,
-        );
-        const calculated = this.pricing.itemPrice({
-          originalPriceAed,
-          discountedPriceAed,
-          discountLimitPercent,
-          aedToEgp: rate.aedToEgp,
-        });
-        const unitPriceEgp = price.unitPriceEgp
-          ? new Decimal(price.unitPriceEgp)
-          : calculated.unitPriceEgp;
-        const heavySurchargeEgp = new Decimal(price.heavySurchargeEgp ?? 0);
-        const lineTotalEgp = this.pricing.lineTotal({
-          unitPriceEgp,
-          heavySurchargeEgp,
-          quantity: item.quantity - item.removedQuantity,
-        });
-        lineTotalsEgp.push(lineTotalEgp);
-        await tx.orderItem.update({
-          where: { id: item.id },
-          data: {
-            isHeavy: price.isHeavy,
-            originalPriceAed,
-            discountedPriceAed,
-            chargedPriceAed: calculated.chargedPriceAed,
-            unitPriceEgp,
-            heavySurchargeEgp,
-            lineTotalEgp,
-          },
-        });
+        : order.exchangeRate;
+      const { discountLimitPercent, items, itemsTotalEgp, depositEgp } =
+        priceItems(order, body, rate.aedToEgp, depositPercent, this.pricing);
+      for (const { id, prices } of items) {
+        await tx.orderItem.update({ where: { id }, data: prices });
       }
-
-      const itemsTotalEgp = this.pricing.itemsTotal(lineTotalsEgp);
       await tx.order.update({
         where: { id },
         data: {
@@ -168,13 +129,53 @@ export class ChangeOrdersService {
           itemsTotalEgp,
           // The delivery fee joins the total later, when the customer chooses.
           totalEgp: itemsTotalEgp,
-          depositEgp: this.pricing.deposit(itemsTotalEgp, depositPercent),
+          depositEgp,
           quotedAt: now,
           quoteExpiresAt: new Date(now.getTime() + quoteHours * HOUR),
         },
       });
       await changeStatus(tx, order, 'quoted', { adminId, note: body.note });
     });
+  }
+
+  /** What confirming these prices now would come to. Nothing is saved. */
+  async previewPrice(
+    id: number,
+    body: ConfirmPriceDto,
+  ): Promise<PricePreviewDto> {
+    const [{ depositPercent }, currentRate, order] = await Promise.all([
+      this.settings.getPricing(),
+      this.exchangeRates.getCurrent(),
+      this.prisma.order.findUnique({
+        where: { id },
+        include: {
+          exchangeRate: true,
+          items: { orderBy: { id: 'asc' } },
+          payments: { select: { status: true } },
+        },
+      }),
+    ]);
+    if (!order) throw new NotFoundException('There is no order with this id.');
+    const { aedToEgp } = isQuoteExpired(order, new Date())
+      ? currentRate
+      : order.exchangeRate;
+    const priced = priceItems(
+      order,
+      body,
+      aedToEgp,
+      depositPercent,
+      this.pricing,
+    );
+    return {
+      aedToEgp: aedToEgp.toString(),
+      items: priced.items.map(({ id, suggestedUnitPriceEgp, prices }) => ({
+        id,
+        suggestedUnitPriceEgp: formatMoney(suggestedUnitPriceEgp),
+        lineTotalEgp: formatMoney(prices.lineTotalEgp),
+      })),
+      itemsTotalEgp: formatMoney(priced.itemsTotalEgp),
+      depositEgp: formatMoney(priced.depositEgp),
+    };
   }
 
   async changeStatus(
@@ -290,29 +291,4 @@ export class ChangeOrdersService {
       await markDepositPaid(tx, { ...order, depositEgp, paidEgp }, adminId);
     });
   }
-}
-
-/** Pairs each item with its price. Every item must have exactly one. */
-function matchItems(
-  items: LockedOrder['items'],
-  prices: ConfirmItemPriceDto[],
-): [LockedOrder['items'][number], ConfirmItemPriceDto][] {
-  const byId = new Map(prices.map((price) => [price.id, price]));
-  if (prices.length !== items.length) {
-    throw new BadRequestException('Send every item of the order, once.');
-  }
-  return items.map((item) => {
-    const price = byId.get(item.id);
-    if (!price) {
-      throw new BadRequestException('Send every item of the order, once.');
-    }
-    const isPricedByHand =
-      price.unitPriceEgp !== undefined || Number(price.heavySurchargeEgp) > 0;
-    if (!price.isHeavy && isPricedByHand) {
-      throw new BadRequestException(
-        'Only heavy items take a typed price or a surcharge.',
-      );
-    }
-    return [item, price];
-  });
 }

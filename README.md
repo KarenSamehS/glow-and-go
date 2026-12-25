@@ -112,7 +112,11 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/admin/aut
 | `batch`       | `?batch=3`           | Orders in the batch with that id               |
 | `phone`       | `?phone=01012345678` | Orders from that phone, however it was written |
 | `depositPaid` | `?depositPaid=true`  | Orders whose deposit is, or is not, confirmed  |
+| `search`      | `?search=mariam`     | Part of a name, an order number or a phone     |
+| `need`        | `?need=price`        | Orders that wait for the owner, see below      |
 | `page`        | `?page=2`            | The next 20                                    |
+
+`need` is `price`, `payment_check`, `batch`, `shein_order` or `delivery`. `GET /api/v1/admin/orders/needs` counts each of them.
 
 To protect a new endpoint, put `@AdminOnly()` on it or its controller. A test reads every `/admin/` endpoint from Swagger and fails if one works without a login.
 
@@ -122,7 +126,7 @@ The live site needs its own `JWT_SECRET`, long and random. The API does not star
 
 These steps are for the owner, so they need the [admin login](#admin-login).
 
-1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit.
+1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing.
 2. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
 3. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
 4. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
