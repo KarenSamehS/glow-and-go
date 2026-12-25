@@ -241,12 +241,16 @@ export class OrdersService {
       })),
       // Field by field, so SHEIN's prices and the heavy marks stay out.
       items: order.items.map((item) => ({
+        description: item.description,
         sheinUrl: item.sheinUrl,
         size: item.size,
         color: item.color,
         quantity: item.quantity,
         removedQuantity: item.removedQuantity,
         removedReason: item.removedReason,
+        priceEachEgp:
+          item.unitPriceEgp &&
+          formatMoney(item.unitPriceEgp.add(item.heavySurchargeEgp)),
         lineTotalEgp: moneyOrNull(item.lineTotalEgp),
       })),
       price: confirmedPrice(order),

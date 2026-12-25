@@ -37,12 +37,16 @@ export interface OrderLogin {
 }
 
 export interface TrackedItem {
+  /** What it is, for an item we entered from the customer's cart. */
+  description: string | null;
   sheinUrl: string | null;
   size: string | null;
   color: string | null;
   quantity: number;
   removedQuantity: number;
   removedReason: 'out_of_stock' | 'wrong' | 'damaged' | null;
+  /** Null until the price is confirmed, as is the total. */
+  priceEachEgp: string | null;
   /** For the pieces still on the order. */
   lineTotalEgp: string | null;
 }

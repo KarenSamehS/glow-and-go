@@ -28,7 +28,7 @@ export async function createTestDatabase(
     | 'order_changes'
     | 'batches'
     | 'batch_costs'
-  | 'cart_orders'
+    | 'cart_orders'
     | 'payments'
     | 'alerts'
     | 'settings',

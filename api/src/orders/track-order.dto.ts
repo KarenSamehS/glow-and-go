@@ -27,6 +27,9 @@ export class TimelineEntryDto {
 }
 
 export class TrackedItemDto {
+  /** What it is. Only items that were entered from a cart have one. */
+  description: string | null;
+  /** Null for an item of a cart, unless its own link was added. */
   sheinUrl: string | null;
   size: string | null;
   color: string | null;
@@ -41,6 +44,12 @@ export class TrackedItemDto {
     nullable: true,
   })
   removedReason: RemovedReason | null;
+
+  /**
+   * One piece, with anything extra for a heavy item. Null until the price is
+   * confirmed.
+   */
+  priceEachEgp: string | null;
 
   /** For the pieces still on the order. Null until the price is confirmed. */
   lineTotalEgp: string | null;
@@ -89,6 +98,7 @@ export class TrackedOrderDto {
   /** Every status the order has had, oldest first. */
   timeline: TimelineEntryDto[];
 
+  /** Empty while a cart still needs its items. */
   items: TrackedItemDto[];
 
   /** Null until the price is confirmed. There is no estimate before that. */

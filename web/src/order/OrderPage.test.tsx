@@ -48,7 +48,8 @@ const field = (name: string) => screen.getByLabelText(name);
 const send = () =>
   userEvent.click(screen.getByRole('button', { name: 'Place order' }));
 
-const CART_LINK = 'https://onelink.shein.com/65/6c6m9zagmlvd?shc=2_RhyqMA0JpSu';
+const CART_LINK =
+  'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGhIjKlM';
 const choose = (kind: 'Single items' | 'A SHEIN cart') =>
   userEvent.click(field(kind));
 

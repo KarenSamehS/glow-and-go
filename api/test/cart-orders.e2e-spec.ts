@@ -8,11 +8,11 @@ import { createTestDatabase } from './test-database';
 import { orderMaker, payment, SETTINGS } from './test-orders';
 
 const PHONE = '01012345678';
-// Shared from the SHEIN app by Karen: a product and a cart. Their addresses
-// have the same form, so only the customer can say which one it is.
+// Made up, in the form the SHEIN app shares. A cart and a single product look
+// the same, so only the customer can say which one it is.
 const APP_LINKS = [
-  'https://onelink.shein.com/65/6c6m9zagmlvd?shc=2_RhyqMA0JpSu',
-  'https://onelink.shein.com/65/6c6j98p5jsi9?shc=2_Rh0KK4TXOaw',
+  'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGhIjKlM',
+  'https://onelink.shein.com/65/def456abc123?shc=2_NoPqRsTuVwXyZ',
 ];
 const CART = {
   contactName: 'Test Customer',
@@ -149,7 +149,13 @@ describe('Cart orders (e2e)', () => {
       ],
     });
     // Karen has not confirmed anything yet.
-    expect(await track(orderNumber)).toMatchObject({ price: null, items: [] });
+    expect(await track(orderNumber)).toMatchObject({
+      price: null,
+      items: [
+        { description: DRESS.description, priceEachEgp: null },
+        { description: BAG.description, priceEachEgp: null },
+      ],
+    });
 
     await confirm(id, entered).expect(200);
     expect(await track(orderNumber)).toMatchObject({
@@ -163,7 +169,7 @@ describe('Cart orders (e2e)', () => {
           color: 'Pink',
           quantity: 1,
           removedQuantity: 0,
-          unitPriceEgp: '1320.00',
+          priceEachEgp: '1320.00',
           lineTotalEgp: '1320.00',
         },
         {
@@ -173,7 +179,8 @@ describe('Cart orders (e2e)', () => {
           color: null,
           quantity: 2,
           removedQuantity: 0,
-          unitPriceEgp: '1090.00',
+          // With the 100 EGP for a heavy item.
+          priceEachEgp: '1090.00',
           lineTotalEgp: '2180.00',
         },
       ],
@@ -244,7 +251,7 @@ describe('Cart orders (e2e)', () => {
       // The customer cannot pay the old price.
       expect(await track(orderNumber)).toMatchObject({
         price: null,
-        items: [],
+        items: [{ lineTotalEgp: null }, { lineTotalEgp: null }],
         paymentDue: null,
       });
       await confirm(id, changed).expect(200);
