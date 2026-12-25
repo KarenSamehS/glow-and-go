@@ -154,6 +154,22 @@ export class ConfirmPriceDto {
   note?: string;
 }
 
+export class PreviewedItemDto {
+  id: number;
+  /** What one piece costs if its price is not typed by hand. */
+  suggestedUnitPriceEgp: string;
+  /** For all the pieces that were not taken off, with any typed price. */
+  lineTotalEgp: string;
+}
+
+export class PricePreviewDto {
+  /** The rate that confirming now would use. */
+  aedToEgp: string;
+  items: PreviewedItemDto[];
+  itemsTotalEgp: string;
+  depositEgp: string;
+}
+
 export class ChangeStatusDto {
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
   @IsEnum(OrderStatus)

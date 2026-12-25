@@ -117,6 +117,76 @@ describe('Changing orders (e2e)', () => {
       expect(lasts).toBeLessThan(DAY + 10_000);
     });
 
+    it('previews the same prices and changes nothing', async () => {
+      const order = await orders.requested();
+      const [dress, bag] = order.items;
+      const preview = (body: object) =>
+        send('post', `${order.id}/preview-price`, body);
+      const corrected = {
+        items: [
+          {
+            id: dress.id,
+            isHeavy: false,
+            originalPriceAed: '200',
+            discountedPriceAed: '100',
+          },
+          price(order).items[1],
+        ],
+        discountLimitPercent: '30',
+      };
+
+      expect(await bodyOf(preview(corrected).expect(200))).toEqual({
+        aedToEgp: '16.5',
+        items: [
+          {
+            id: dress.id,
+            suggestedUnitPriceEgp: '2310.00',
+            lineTotalEgp: '2310.00',
+          },
+          {
+            id: bag.id,
+            suggestedUnitPriceEgp: '990.00',
+            lineTotalEgp: '1090.00',
+          },
+        ],
+        itemsTotalEgp: '3400.00',
+        depositEgp: '1020.00',
+      });
+      expect(await bodyOf(send('get', String(order.id)))).toMatchObject({
+        status: 'requested',
+        price: null,
+        discountLimitPercent: '20',
+        items: [{ originalPriceAed: '100.00', unitPriceEgp: null }, {}],
+      });
+      expect(await history(order.id)).toHaveLength(1);
+
+      expect(
+        await bodyOf(confirm(order.id, corrected).expect(200)),
+      ).toMatchObject({
+        price: { itemsTotalEgp: '3400.00', depositEgp: '1020.00' },
+      });
+    });
+
+    it('previews at the current rate once a quote ran out', async () => {
+      const order = await orders.requested();
+      await confirm(order.id, price(order)).expect(200);
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { quoteExpiresAt: new Date(Date.now() - DAY) },
+      });
+      await prisma.exchangeRate.create({
+        data: { aedToEgp: '20', setById: adminId },
+      });
+      expect(
+        await bodyOf(
+          send('post', `${order.id}/preview-price`, price(order)).expect(200),
+        ),
+      ).toMatchObject({
+        aedToEgp: '20',
+        items: [{ suggestedUnitPriceEgp: '1600.00' }, {}],
+      });
+    });
+
     it('takes a discount limit for this order only', async () => {
       const order = await orders.requested();
       const body = await bodyOf(

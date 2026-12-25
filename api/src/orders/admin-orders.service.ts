@@ -9,6 +9,8 @@ import type {
   AdminOrderListDto,
   AdminOrderSummaryDto,
   ListOrdersDto,
+  OrderNeed,
+  OrderNeedsDto,
 } from './admin-orders.dto';
 import { confirmedPrice } from './confirmed-price';
 import { getOrderAmounts } from './order-amounts';
@@ -37,6 +39,45 @@ const DEPOSIT_PAID: Prisma.OrderWhereInput = {
   ],
 };
 
+/** Which orders need each thing now. */
+function needs(now: Date): Record<OrderNeed, Prisma.OrderWhereInput> {
+  return {
+    price: {
+      OR: [
+        { status: 'requested' },
+        // The same rule as isQuoteExpired.
+        {
+          status: 'quoted',
+          quoteExpiresAt: { lte: now },
+          payments: { every: { status: 'rejected' } },
+        },
+      ],
+    },
+    payment_check: { payments: { some: { status: 'pending' } } },
+    batch: { status: 'deposit_paid', batchId: null },
+    shein_order: { status: 'deposit_paid' },
+    delivery: {
+      status: { in: ['arrived', 'out_for_delivery', 'ready_for_pickup'] },
+    },
+  };
+}
+
+function matches(search: string): Prisma.OrderWhereInput {
+  // Prisma leaves the database's own wildcards in, so they are made text here.
+  const contains = search.replace(/[\\%_]/g, '\\$&');
+  // Phones are saved as +2010..., so 010... and 2010... look for 10...
+  const digits = search.replace(/[\s\-()+]/g, '').replace(/^(0020|20|0)/, '');
+  return {
+    OR: [
+      { contactName: { contains, mode: 'insensitive' } },
+      { orderNumber: { contains, mode: 'insensitive' } },
+      ...(/^[0-9]{3,}$/.test(digits)
+        ? [{ contactPhone: { contains: digits } }]
+        : []),
+    ],
+  };
+}
+
 /** Orders as Karen sees them. OrdersService has what customers may see. */
 @Injectable()
 export class AdminOrdersService {
@@ -47,12 +88,17 @@ export class AdminOrdersService {
   ) {}
 
   async list(filters: ListOrdersDto): Promise<AdminOrderListDto> {
-    const { status, batch, phone, depositPaid, page = 1 } = filters;
+    const { status, batch, phone, depositPaid, need, search } = filters;
+    const page = filters.page ?? 1;
     const where: Prisma.OrderWhereInput = {
       status,
       batchId: batch,
       contactPhone: phone,
-      ...(depositPaid === true && { AND: DEPOSIT_PAID }),
+      AND: [
+        depositPaid ? DEPOSIT_PAID : {},
+        need ? needs(new Date())[need] : {},
+        search ? matches(search) : {},
+      ],
       ...(depositPaid === false && { NOT: DEPOSIT_PAID }),
     };
     const [orders, total] = await Promise.all([
@@ -72,6 +118,16 @@ export class AdminOrdersService {
       pageSize: PAGE_SIZE,
       total,
     };
+  }
+
+  async countNeeds(): Promise<OrderNeedsDto> {
+    const entries = await Promise.all(
+      Object.entries(needs(new Date())).map(async ([need, where]) => [
+        need,
+        await this.prisma.order.count({ where }),
+      ]),
+    );
+    return Object.fromEntries(entries) as OrderNeedsDto;
   }
 
   async get(id: number): Promise<AdminOrderDto> {

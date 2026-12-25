@@ -9,6 +9,7 @@ import {
   Min,
 } from 'class-validator';
 import { IsId } from '../common/is-id';
+import { IsShortText } from '../common/is-short-text';
 import { IsEgyptianMobile } from '../common/phone';
 import {
   City,
@@ -20,12 +21,36 @@ import {
 } from '../generated/prisma/enums';
 import { ConfirmedPriceDto } from './track-order.dto';
 
+/** What an order waits for Karen to do. */
+export enum OrderNeed {
+  /** A price: a new request, or a quote that ran out. */
+  price = 'price',
+  /** A payment to be confirmed or rejected. */
+  payment_check = 'payment_check',
+  /** A batch, now that its deposit is paid. */
+  batch = 'batch',
+  /** To be ordered from SHEIN, in a batch or not. */
+  shein_order = 'shein_order',
+  /** To reach the customer, now that it is in Egypt. */
+  delivery = 'delivery',
+}
+
 /** Filters that are left out are not applied. Together, all must match. */
 export class ListOrdersDto {
   @ApiPropertyOptional({ enum: OrderStatus, enumName: 'OrderStatus' })
   @IsOptional()
   @IsEnum(OrderStatus)
   status?: OrderStatus;
+
+  @ApiPropertyOptional({ enum: OrderNeed, enumName: 'OrderNeed' })
+  @IsOptional()
+  @IsEnum(OrderNeed)
+  need?: OrderNeed;
+
+  /** Part of the customer's name, the order number or the phone. */
+  @IsOptional()
+  @IsShortText({ max: 100 })
+  search?: string;
 
   /** A batch's id. */
   @IsOptional()
@@ -119,6 +144,15 @@ export class AdminOrderListDto {
   pageSize: number;
   /** How many orders match the filters, on all pages. */
   total: number;
+}
+
+/** How many orders need each thing. One order can need more than one. */
+export class OrderNeedsDto implements Record<OrderNeed, number> {
+  price: number;
+  payment_check: number;
+  batch: number;
+  shein_order: number;
+  delivery: number;
 }
 
 export class AdminOrderItemDto {
