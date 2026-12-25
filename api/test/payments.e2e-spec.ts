@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { PrismaClient } from '../src/generated/prisma/client';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { bodyOf, createAdmin, logIn, startTestApp } from './test-app';
 import { createTestDatabase } from './test-database';
 import { DAY, orderMaker, payment, SETTINGS } from './test-orders';
@@ -229,6 +230,28 @@ describe('Payments (e2e)', () => {
       await submit(order, { instapayReference }).expect(201);
       expect(await paymentsOf(order.id)).toHaveLength(1);
       expect(readdirSync(folder)).toHaveLength(files + 1);
+    });
+
+    it('knows its own payment when it is saved just after the order is read', async () => {
+      const order = await orders.priced();
+      const instapayReference = newReference();
+      const { payment } = app.get(PrismaService);
+      const findFirst = payment.findFirst.bind(payment);
+      // The first request is about to check the reference. The second one is
+      // saved completely before that check runs.
+      const check = jest
+        .spyOn(payment, 'findFirst')
+        .mockImplementationOnce(((query: Parameters<typeof findFirst>[0]) =>
+          submit(order, { instapayReference })
+            .expect(201)
+            .then(() => findFirst(query))) as unknown as typeof findFirst);
+      try {
+        await submit(order, { instapayReference }).expect(201);
+        expect(check).toHaveBeenCalledTimes(2);
+      } finally {
+        check.mockRestore();
+      }
+      expect(await paymentsOf(order.id)).toHaveLength(1);
     });
 
     it('lets one payment wait at a time', async () => {
