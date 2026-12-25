@@ -1,0 +1,1957 @@
+{
+  "answers": {
+    "/admin/orders": {
+      "orders": [
+        {
+          "id": 10,
+          "orderNumber": "GG-8TQCH5",
+          "status": "requested",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Omar",
+          "contactPhone": "+2010100000",
+          "city": "alexandria",
+          "deliveryMethod": null,
+          "batch": null,
+          "cartUrl": "https://onelink.shein.com/demo-cart-10",
+          "estimatedItemsEgp": null,
+          "price": null,
+          "paidEgp": "0.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": null,
+          "createdAt": "2026-12-25T18:17:48.208Z"
+        },
+        {
+          "id": 9,
+          "orderNumber": "GG-JAZTFK",
+          "status": "requested",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Laila",
+          "contactPhone": "+2010090000",
+          "city": "cairo",
+          "deliveryMethod": null,
+          "batch": null,
+          "cartUrl": null,
+          "estimatedItemsEgp": "1955.00",
+          "price": null,
+          "paidEgp": "0.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": null,
+          "createdAt": "2026-12-25T17:17:48.179Z"
+        },
+        {
+          "id": 8,
+          "orderNumber": "GG-J33282",
+          "status": "quoted",
+          "quoteExpired": false,
+          "paymentInReview": true,
+          "contactName": "Malak",
+          "contactPhone": "+2010080000",
+          "city": "alexandria",
+          "deliveryMethod": null,
+          "batch": null,
+          "cartUrl": null,
+          "estimatedItemsEgp": "1190.00",
+          "price": {
+            "itemsTotalEgp": "1190.00",
+            "deliveryFeeEgp": null,
+            "totalEgp": "1190.00",
+            "depositEgp": "298.00",
+            "expiresAt": "2026-12-26T15:17:48.113Z"
+          },
+          "paidEgp": "0.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "1190.00",
+          "createdAt": "2026-12-25T15:17:48.091Z"
+        },
+        {
+          "id": 7,
+          "orderNumber": "GG-R9HHVD",
+          "status": "quoted",
+          "quoteExpired": true,
+          "paymentInReview": false,
+          "contactName": "Youssef",
+          "contactPhone": "+2010070000",
+          "city": "cairo",
+          "deliveryMethod": null,
+          "batch": null,
+          "cartUrl": null,
+          "estimatedItemsEgp": "638.00",
+          "price": {
+            "itemsTotalEgp": "638.00",
+            "deliveryFeeEgp": null,
+            "totalEgp": "638.00",
+            "depositEgp": "160.00",
+            "expiresAt": "2026-12-25T04:17:47.960Z"
+          },
+          "paidEgp": "0.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "638.00",
+          "createdAt": "2026-12-24T04:17:47.937Z"
+        },
+        {
+          "id": 6,
+          "orderNumber": "GG-HDXF6D",
+          "status": "deposit_paid",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Jana",
+          "contactPhone": "+2010060000",
+          "city": "alexandria",
+          "deliveryMethod": null,
+          "batch": {
+            "id": 3,
+            "name": "Demo order 3"
+          },
+          "cartUrl": null,
+          "estimatedItemsEgp": "1228.00",
+          "price": {
+            "itemsTotalEgp": "1228.00",
+            "deliveryFeeEgp": null,
+            "totalEgp": "1228.00",
+            "depositEgp": "307.00",
+            "expiresAt": "2026-12-25T04:17:47.920Z"
+          },
+          "paidEgp": "307.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "921.00",
+          "createdAt": "2026-12-24T00:17:47.886Z"
+        },
+        {
+          "id": 5,
+          "orderNumber": "GG-BJPJ46",
+          "status": "arrived",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Mariam",
+          "contactPhone": "+2010050000",
+          "city": "cairo",
+          "deliveryMethod": null,
+          "batch": {
+            "id": 2,
+            "name": "Demo order 2"
+          },
+          "cartUrl": null,
+          "estimatedItemsEgp": "2236.00",
+          "price": {
+            "itemsTotalEgp": "2436.00",
+            "deliveryFeeEgp": null,
+            "totalEgp": "2436.00",
+            "depositEgp": "609.00",
+            "expiresAt": "2026-12-12T19:17:47.127Z"
+          },
+          "paidEgp": "609.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "1827.00",
+          "createdAt": "2026-12-11T16:17:47.061Z"
+        },
+        {
+          "id": 4,
+          "orderNumber": "GG-Z9D24S",
+          "status": "out_for_delivery",
+          "quoteExpired": false,
+          "paymentInReview": true,
+          "contactName": "Farida",
+          "contactPhone": "+2010040000",
+          "city": "alexandria",
+          "deliveryMethod": "courier",
+          "batch": {
+            "id": 2,
+            "name": "Demo order 2"
+          },
+          "cartUrl": null,
+          "estimatedItemsEgp": "990.00",
+          "price": {
+            "itemsTotalEgp": "990.00",
+            "deliveryFeeEgp": "50.00",
+            "totalEgp": "1040.00",
+            "depositEgp": "248.00",
+            "expiresAt": "2026-12-12T19:17:47.099Z"
+          },
+          "paidEgp": "248.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "792.00",
+          "createdAt": "2026-12-11T16:17:47.048Z"
+        },
+        {
+          "id": 3,
+          "orderNumber": "GG-VDDZ3U",
+          "status": "arrived",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Habiba",
+          "contactPhone": "+2010030000",
+          "city": "alexandria",
+          "deliveryMethod": null,
+          "batch": {
+            "id": 2,
+            "name": "Demo order 2"
+          },
+          "cartUrl": "https://onelink.shein.com/demo-cart-3",
+          "estimatedItemsEgp": "1168.00",
+          "price": {
+            "itemsTotalEgp": "1168.00",
+            "deliveryFeeEgp": null,
+            "totalEgp": "1168.00",
+            "depositEgp": "292.00",
+            "expiresAt": "2026-12-12T16:17:47.033Z"
+          },
+          "paidEgp": "292.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "876.00",
+          "createdAt": "2026-12-11T12:17:46.977Z"
+        },
+        {
+          "id": 2,
+          "orderNumber": "GG-4CSYJ5",
+          "status": "delivered",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Nour",
+          "contactPhone": "+2010020000",
+          "city": "cairo",
+          "deliveryMethod": "courier",
+          "batch": {
+            "id": 1,
+            "name": "Demo order 1"
+          },
+          "cartUrl": null,
+          "estimatedItemsEgp": "2530.00",
+          "price": {
+            "itemsTotalEgp": "2430.00",
+            "deliveryFeeEgp": "100.00",
+            "totalEgp": "2530.00",
+            "depositEgp": "720.00",
+            "expiresAt": "2026-11-30T18:17:46.629Z"
+          },
+          "paidEgp": "2530.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "0.00",
+          "createdAt": "2026-11-29T15:17:46.528Z"
+        },
+        {
+          "id": 1,
+          "orderNumber": "GG-95VEYN",
+          "status": "delivered",
+          "quoteExpired": false,
+          "paymentInReview": false,
+          "contactName": "Salma",
+          "contactPhone": "+2010010000",
+          "city": "alexandria",
+          "deliveryMethod": "courier",
+          "batch": {
+            "id": 1,
+            "name": "Demo order 1"
+          },
+          "cartUrl": null,
+          "estimatedItemsEgp": "1720.00",
+          "price": {
+            "itemsTotalEgp": "1720.00",
+            "deliveryFeeEgp": "50.00",
+            "totalEgp": "1770.00",
+            "depositEgp": "430.00",
+            "expiresAt": "2026-11-30T18:17:46.586Z"
+          },
+          "paidEgp": "1770.00",
+          "refundedEgp": "0.00",
+          "balanceEgp": "0.00",
+          "createdAt": "2026-11-29T13:17:46.468Z"
+        }
+      ],
+      "page": 1,
+      "pageSize": 20,
+      "total": 10
+    },
+    "/admin/orders/needs": {
+      "price": 3,
+      "payment_check": 2,
+      "batch": 0,
+      "shein_order": 1,
+      "delivery": 3
+    },
+    "/admin/payments": {
+      "payments": [
+        {
+          "id": 10,
+          "type": "balance",
+          "status": "pending",
+          "expectedEgp": "792.00",
+          "confirmedEgp": null,
+          "instapayReference": "DEMO-4-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-25T17:17:48.168Z",
+          "reviewedBy": null,
+          "reviewedAt": null,
+          "order": {
+            "id": 4,
+            "orderNumber": "GG-Z9D24S",
+            "status": "out_for_delivery",
+            "contactName": "Farida",
+            "contactPhone": "+2010040000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 9,
+          "type": "deposit",
+          "status": "pending",
+          "expectedEgp": "298.00",
+          "confirmedEgp": null,
+          "instapayReference": "DEMO-8-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-25T17:17:48.152Z",
+          "reviewedBy": null,
+          "reviewedAt": null,
+          "order": {
+            "id": 8,
+            "orderNumber": "GG-J33282",
+            "status": "quoted",
+            "contactName": "Malak",
+            "contactPhone": "+2010080000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 8,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "307.00",
+          "confirmedEgp": "307.00",
+          "instapayReference": "DEMO-6-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-24T22:17:47.998Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-24T23:17:48.038Z",
+          "order": {
+            "id": 6,
+            "orderNumber": "GG-HDXF6D",
+            "status": "deposit_paid",
+            "contactName": "Jana",
+            "contactPhone": "+2010060000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 7,
+          "type": "balance",
+          "status": "confirmed",
+          "expectedEgp": "1810.00",
+          "confirmedEgp": "1810.00",
+          "instapayReference": "DEMO-2-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-13T08:17:47.528Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-13T09:17:47.589Z",
+          "order": {
+            "id": 2,
+            "orderNumber": "GG-4CSYJ5",
+            "status": "delivered",
+            "contactName": "Nour",
+            "contactPhone": "+2010020000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 6,
+          "type": "balance",
+          "status": "confirmed",
+          "expectedEgp": "1340.00",
+          "confirmedEgp": "1340.00",
+          "instapayReference": "DEMO-1-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-13T08:17:47.513Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-13T09:17:47.565Z",
+          "order": {
+            "id": 1,
+            "orderNumber": "GG-95VEYN",
+            "status": "delivered",
+            "contactName": "Salma",
+            "contactPhone": "+2010010000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 5,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "609.00",
+          "confirmedEgp": "609.00",
+          "instapayReference": "DEMO-5-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.202Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.298Z",
+          "order": {
+            "id": 5,
+            "orderNumber": "GG-BJPJ46",
+            "status": "arrived",
+            "contactName": "Mariam",
+            "contactPhone": "+2010050000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 4,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "248.00",
+          "confirmedEgp": "248.00",
+          "instapayReference": "DEMO-4-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.185Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.268Z",
+          "order": {
+            "id": 4,
+            "orderNumber": "GG-Z9D24S",
+            "status": "out_for_delivery",
+            "contactName": "Farida",
+            "contactPhone": "+2010040000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 3,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "292.00",
+          "confirmedEgp": "292.00",
+          "instapayReference": "DEMO-3-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.171Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.237Z",
+          "order": {
+            "id": 3,
+            "orderNumber": "GG-VDDZ3U",
+            "status": "arrived",
+            "contactName": "Habiba",
+            "contactPhone": "+2010030000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 2,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "720.00",
+          "confirmedEgp": "720.00",
+          "instapayReference": "DEMO-2-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-11-29T23:17:46.706Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-11-30T00:17:46.788Z",
+          "order": {
+            "id": 2,
+            "orderNumber": "GG-4CSYJ5",
+            "status": "delivered",
+            "contactName": "Nour",
+            "contactPhone": "+2010020000",
+            "refundedEgp": "0.00"
+          }
+        },
+        {
+          "id": 1,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "430.00",
+          "confirmedEgp": "430.00",
+          "instapayReference": "DEMO-1-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-11-29T23:17:46.687Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-11-30T00:17:46.747Z",
+          "order": {
+            "id": 1,
+            "orderNumber": "GG-95VEYN",
+            "status": "delivered",
+            "contactName": "Salma",
+            "contactPhone": "+2010010000",
+            "refundedEgp": "0.00"
+          }
+        }
+      ],
+      "page": 1,
+      "pageSize": 20,
+      "total": 10
+    },
+    "/admin/settings": {
+      "depositPercent": "25",
+      "discountLimitPercent": "15",
+      "quoteHours": 24,
+      "alexandriaFeeEgp": "50",
+      "cairoUpTo2KgFeeEgp": "100",
+      "cairoUpTo5KgFeeEgp": "150",
+      "instapayAddress": "made-up-address"
+    },
+    "/admin/exchange-rates": [
+      {
+        "id": 2,
+        "aedToEgp": "10",
+        "effectiveFrom": "2026-11-29T13:17:46.401Z"
+      }
+    ],
+    "/admin/batches": [
+      {
+        "id": 3,
+        "name": "Demo order 3",
+        "orderDate": "2026-12-29",
+        "status": "open",
+        "notes": null,
+        "orderCount": 1
+      },
+      {
+        "id": 2,
+        "name": "Demo order 2",
+        "orderDate": "2026-12-15",
+        "status": "arrived",
+        "notes": "The bag came in its own parcel.",
+        "orderCount": 3
+      },
+      {
+        "id": 1,
+        "name": "Demo order 1",
+        "orderDate": "2026-12-02",
+        "status": "closed",
+        "notes": null,
+        "orderCount": 2
+      }
+    ],
+    "/admin/batches/3/profit": {
+      "batch": {
+        "id": 3,
+        "name": "Demo order 3"
+      },
+      "aedToEgp": null,
+      "items": [
+        {
+          "id": 11,
+          "orderId": 6,
+          "orderNumber": "GG-HDXF6D",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-6-1.html",
+          "cartUrl": null,
+          "size": "M",
+          "color": "Pink",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "748.00",
+          "paidAed": null,
+          "paidEgp": null
+        },
+        {
+          "id": 12,
+          "orderId": 6,
+          "orderNumber": "GG-HDXF6D",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-6-2.html",
+          "cartUrl": null,
+          "size": null,
+          "color": "Silver",
+          "quantity": 2,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "480.00",
+          "paidAed": null,
+          "paidEgp": null
+        }
+      ],
+      "weightCharges": [],
+      "toldEgp": "1228.00",
+      "paidAed": "0.00",
+      "paidEgp": null,
+      "weightEgp": "0.00",
+      "profitEgp": "1228.00",
+      "isFinal": false,
+      "missing": {
+        "paidPrices": 2,
+        "rate": true
+      }
+    },
+    "/admin/batches/2/profit": {
+      "batch": {
+        "id": 2,
+        "name": "Demo order 2"
+      },
+      "aedToEgp": "9.2",
+      "items": [
+        {
+          "id": 6,
+          "orderId": 3,
+          "orderNumber": "GG-VDDZ3U",
+          "description": "Floral midi dress",
+          "sheinUrl": null,
+          "cartUrl": "https://onelink.shein.com/demo-cart-3",
+          "size": "L",
+          "color": "Blue",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "808.00",
+          "paidAed": "71.40",
+          "paidEgp": "656.88"
+        },
+        {
+          "id": 7,
+          "orderId": 3,
+          "orderNumber": "GG-VDDZ3U",
+          "description": "Hair clips, set of 6",
+          "sheinUrl": null,
+          "cartUrl": "https://onelink.shein.com/demo-cart-3",
+          "size": null,
+          "color": null,
+          "quantity": 3,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "360.00",
+          "paidAed": "33.00",
+          "paidEgp": "303.60"
+        },
+        {
+          "id": 8,
+          "orderId": 4,
+          "orderNumber": "GG-Z9D24S",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-4-1.html",
+          "cartUrl": null,
+          "size": "M",
+          "color": "Green",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "990.00",
+          "paidAed": "92.10",
+          "paidEgp": "847.32"
+        },
+        {
+          "id": 9,
+          "orderId": 5,
+          "orderNumber": "GG-BJPJ46",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-5-1.html",
+          "cartUrl": null,
+          "size": "S",
+          "color": "White",
+          "quantity": 2,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "936.00",
+          "paidAed": "82.00",
+          "paidEgp": "754.40"
+        },
+        {
+          "id": 10,
+          "orderId": 5,
+          "orderNumber": "GG-BJPJ46",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-5-2.html",
+          "cartUrl": null,
+          "size": null,
+          "color": "Tan",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "1500.00",
+          "paidAed": "121.00",
+          "paidEgp": "1113.20"
+        }
+      ],
+      "weightCharges": [
+        {
+          "id": 2,
+          "amountEgp": "410.00",
+          "note": null,
+          "createdAt": "2026-12-23T21:17:47.794Z"
+        }
+      ],
+      "toldEgp": "4594.00",
+      "paidAed": "399.50",
+      "paidEgp": "3675.40",
+      "weightEgp": "410.00",
+      "profitEgp": "508.60",
+      "isFinal": true,
+      "missing": {
+        "paidPrices": 0,
+        "rate": false
+      }
+    },
+    "/admin/batches/1/profit": {
+      "batch": {
+        "id": 1,
+        "name": "Demo order 1"
+      },
+      "aedToEgp": "9.2",
+      "items": [
+        {
+          "id": 1,
+          "orderId": 1,
+          "orderNumber": "GG-95VEYN",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-1-1.html",
+          "cartUrl": null,
+          "size": "M",
+          "color": "Black",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "1020.00",
+          "paidAed": "84.50",
+          "paidEgp": "777.40"
+        },
+        {
+          "id": 2,
+          "orderId": 1,
+          "orderNumber": "GG-95VEYN",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-1-2.html",
+          "cartUrl": null,
+          "size": "One size",
+          "color": "Gold",
+          "quantity": 2,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "700.00",
+          "paidAed": "61.00",
+          "paidEgp": "561.20"
+        },
+        {
+          "id": 3,
+          "orderId": 2,
+          "orderNumber": "GG-4CSYJ5",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-2-1.html",
+          "cartUrl": null,
+          "size": "39",
+          "color": "Brown",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "1750.00",
+          "paidAed": "128.00",
+          "paidEgp": "1177.60"
+        },
+        {
+          "id": 4,
+          "orderId": 2,
+          "orderNumber": "GG-4CSYJ5",
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-2-2.html",
+          "cartUrl": null,
+          "size": "S",
+          "color": "Cream",
+          "quantity": 1,
+          "removedQuantity": 0,
+          "removedReason": null,
+          "toldEgp": "680.00",
+          "paidAed": "60.25",
+          "paidEgp": "554.30"
+        }
+      ],
+      "weightCharges": [
+        {
+          "id": 1,
+          "amountEgp": "320.00",
+          "note": "First shipment",
+          "createdAt": "2026-12-12T03:17:47.328Z"
+        }
+      ],
+      "toldEgp": "4150.00",
+      "paidAed": "333.75",
+      "paidEgp": "3070.50",
+      "weightEgp": "320.00",
+      "profitEgp": "759.50",
+      "isFinal": true,
+      "missing": {
+        "paidPrices": 0,
+        "rate": false
+      }
+    },
+    "/admin/orders/10": {
+      "id": 10,
+      "orderNumber": "GG-8TQCH5",
+      "status": "requested",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Omar",
+      "contactPhone": "+2010100000",
+      "city": "alexandria",
+      "deliveryMethod": null,
+      "batch": null,
+      "cartUrl": "https://onelink.shein.com/demo-cart-10",
+      "estimatedItemsEgp": null,
+      "price": null,
+      "paidEgp": "0.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": null,
+      "createdAt": "2026-12-25T18:17:48.208Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [],
+      "payments": [],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-25T18:17:48.208Z"
+        }
+      ]
+    },
+    "/admin/orders/9": {
+      "id": 9,
+      "orderNumber": "GG-JAZTFK",
+      "status": "requested",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Laila",
+      "contactPhone": "+2010090000",
+      "city": "cairo",
+      "deliveryMethod": null,
+      "batch": null,
+      "cartUrl": null,
+      "estimatedItemsEgp": "1955.00",
+      "price": null,
+      "paidEgp": "0.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": null,
+      "createdAt": "2026-12-25T17:17:48.179Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 15,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-9-1.html",
+          "size": "38",
+          "color": "Black",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "150.00",
+          "discountedPriceAed": "120.00",
+          "suggestedUnitPriceEgp": "1275.00",
+          "chargedPriceAed": null,
+          "unitPriceEgp": null,
+          "lineTotalEgp": null,
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 16,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-9-2.html",
+          "size": "M",
+          "color": "White",
+          "quantity": 2,
+          "isHeavy": false,
+          "originalPriceAed": "40.00",
+          "discountedPriceAed": "32.00",
+          "suggestedUnitPriceEgp": "340.00",
+          "chargedPriceAed": null,
+          "unitPriceEgp": null,
+          "lineTotalEgp": null,
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-25T17:17:48.179Z"
+        }
+      ]
+    },
+    "/admin/orders/8": {
+      "id": 8,
+      "orderNumber": "GG-J33282",
+      "status": "quoted",
+      "quoteExpired": false,
+      "paymentInReview": true,
+      "contactName": "Malak",
+      "contactPhone": "+2010080000",
+      "city": "alexandria",
+      "deliveryMethod": null,
+      "batch": null,
+      "cartUrl": null,
+      "estimatedItemsEgp": "1190.00",
+      "price": {
+        "itemsTotalEgp": "1190.00",
+        "deliveryFeeEgp": null,
+        "totalEgp": "1190.00",
+        "depositEgp": "298.00",
+        "expiresAt": "2026-12-26T15:17:48.113Z"
+      },
+      "paidEgp": "0.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "1190.00",
+      "createdAt": "2026-12-25T15:17:48.091Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 14,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-8-1.html",
+          "size": "S",
+          "color": "Lilac",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "140.00",
+          "discountedPriceAed": "105.00",
+          "suggestedUnitPriceEgp": "1190.00",
+          "chargedPriceAed": "119.00",
+          "unitPriceEgp": "1190.00",
+          "lineTotalEgp": "1190.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 9,
+          "type": "deposit",
+          "status": "pending",
+          "expectedEgp": "298.00",
+          "confirmedEgp": null,
+          "instapayReference": "DEMO-8-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-25T17:17:48.152Z",
+          "reviewedBy": null,
+          "reviewedAt": null
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-25T15:17:48.091Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-25T15:17:48.116Z"
+        }
+      ]
+    },
+    "/admin/orders/7": {
+      "id": 7,
+      "orderNumber": "GG-R9HHVD",
+      "status": "quoted",
+      "quoteExpired": true,
+      "paymentInReview": false,
+      "contactName": "Youssef",
+      "contactPhone": "+2010070000",
+      "city": "cairo",
+      "deliveryMethod": null,
+      "batch": null,
+      "cartUrl": null,
+      "estimatedItemsEgp": "638.00",
+      "price": {
+        "itemsTotalEgp": "638.00",
+        "deliveryFeeEgp": null,
+        "totalEgp": "638.00",
+        "depositEgp": "160.00",
+        "expiresAt": "2026-12-25T04:17:47.960Z"
+      },
+      "paidEgp": "0.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "638.00",
+      "createdAt": "2026-12-24T04:17:47.937Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 13,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-7-1.html",
+          "size": "XL",
+          "color": "Navy",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "75.00",
+          "discountedPriceAed": "60.00",
+          "suggestedUnitPriceEgp": "638.00",
+          "chargedPriceAed": "63.75",
+          "unitPriceEgp": "638.00",
+          "lineTotalEgp": "638.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-24T04:17:47.937Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-24T04:17:47.964Z"
+        }
+      ]
+    },
+    "/admin/orders/6": {
+      "id": 6,
+      "orderNumber": "GG-HDXF6D",
+      "status": "deposit_paid",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Jana",
+      "contactPhone": "+2010060000",
+      "city": "alexandria",
+      "deliveryMethod": null,
+      "batch": {
+        "id": 3,
+        "name": "Demo order 3"
+      },
+      "cartUrl": null,
+      "estimatedItemsEgp": "1228.00",
+      "price": {
+        "itemsTotalEgp": "1228.00",
+        "deliveryFeeEgp": null,
+        "totalEgp": "1228.00",
+        "depositEgp": "307.00",
+        "expiresAt": "2026-12-25T04:17:47.920Z"
+      },
+      "paidEgp": "307.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "921.00",
+      "createdAt": "2026-12-24T00:17:47.886Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 11,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-6-1.html",
+          "size": "M",
+          "color": "Pink",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "88.00",
+          "discountedPriceAed": "70.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "74.80",
+          "unitPriceEgp": "748.00",
+          "lineTotalEgp": "748.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 12,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-6-2.html",
+          "size": null,
+          "color": "Silver",
+          "quantity": 2,
+          "isHeavy": false,
+          "originalPriceAed": "24.00",
+          "discountedPriceAed": "24.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "24.00",
+          "unitPriceEgp": "240.00",
+          "lineTotalEgp": "480.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 8,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "307.00",
+          "confirmedEgp": "307.00",
+          "instapayReference": "DEMO-6-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-24T22:17:47.998Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-24T23:17:48.038Z"
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-24T00:17:47.886Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-24T04:17:47.926Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-24T23:17:48.041Z"
+        }
+      ]
+    },
+    "/admin/orders/5": {
+      "id": 5,
+      "orderNumber": "GG-BJPJ46",
+      "status": "arrived",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Mariam",
+      "contactPhone": "+2010050000",
+      "city": "cairo",
+      "deliveryMethod": null,
+      "batch": {
+        "id": 2,
+        "name": "Demo order 2"
+      },
+      "cartUrl": null,
+      "estimatedItemsEgp": "2236.00",
+      "price": {
+        "itemsTotalEgp": "2436.00",
+        "deliveryFeeEgp": null,
+        "totalEgp": "2436.00",
+        "depositEgp": "609.00",
+        "expiresAt": "2026-12-12T19:17:47.127Z"
+      },
+      "paidEgp": "609.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "1827.00",
+      "createdAt": "2026-12-11T16:17:47.061Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 9,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-5-1.html",
+          "size": "S",
+          "color": "White",
+          "quantity": 2,
+          "isHeavy": false,
+          "originalPriceAed": "55.00",
+          "discountedPriceAed": "44.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "46.75",
+          "unitPriceEgp": "468.00",
+          "lineTotalEgp": "936.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 10,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-5-2.html",
+          "size": null,
+          "color": "Tan",
+          "quantity": 1,
+          "isHeavy": true,
+          "originalPriceAed": "130.00",
+          "discountedPriceAed": "130.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "130.00",
+          "unitPriceEgp": "1500.00",
+          "lineTotalEgp": "1500.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 5,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "609.00",
+          "confirmedEgp": "609.00",
+          "instapayReference": "DEMO-5-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.202Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.298Z"
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-11T16:17:47.061Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-11T19:17:47.134Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-12T03:17:47.302Z"
+        },
+        {
+          "fromStatus": "deposit_paid",
+          "toStatus": "ordered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-15T21:17:47.742Z"
+        },
+        {
+          "fromStatus": "ordered",
+          "toStatus": "arrived",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-23T21:17:47.841Z"
+        }
+      ]
+    },
+    "/admin/orders/4": {
+      "id": 4,
+      "orderNumber": "GG-Z9D24S",
+      "status": "out_for_delivery",
+      "quoteExpired": false,
+      "paymentInReview": true,
+      "contactName": "Farida",
+      "contactPhone": "+2010040000",
+      "city": "alexandria",
+      "deliveryMethod": "courier",
+      "batch": {
+        "id": 2,
+        "name": "Demo order 2"
+      },
+      "cartUrl": null,
+      "estimatedItemsEgp": "990.00",
+      "price": {
+        "itemsTotalEgp": "990.00",
+        "deliveryFeeEgp": "50.00",
+        "totalEgp": "1040.00",
+        "depositEgp": "248.00",
+        "expiresAt": "2026-12-12T19:17:47.099Z"
+      },
+      "paidEgp": "248.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "792.00",
+      "createdAt": "2026-12-11T16:17:47.048Z",
+      "address": "3 Demo Street, Alexandria",
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 8,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-4-1.html",
+          "size": "M",
+          "color": "Green",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "110.00",
+          "discountedPriceAed": "99.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "99.00",
+          "unitPriceEgp": "990.00",
+          "lineTotalEgp": "990.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 4,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "248.00",
+          "confirmedEgp": "248.00",
+          "instapayReference": "DEMO-4-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.185Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.268Z"
+        },
+        {
+          "id": 10,
+          "type": "balance",
+          "status": "pending",
+          "expectedEgp": "792.00",
+          "confirmedEgp": null,
+          "instapayReference": "DEMO-4-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-25T17:17:48.168Z",
+          "reviewedBy": null,
+          "reviewedAt": null
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-11T16:17:47.048Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-11T19:17:47.102Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-12T03:17:47.272Z"
+        },
+        {
+          "fromStatus": "deposit_paid",
+          "toStatus": "ordered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-15T21:17:47.727Z"
+        },
+        {
+          "fromStatus": "ordered",
+          "toStatus": "arrived",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-23T21:17:47.827Z"
+        },
+        {
+          "fromStatus": "arrived",
+          "toStatus": "out_for_delivery",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-24T23:17:48.058Z"
+        }
+      ]
+    },
+    "/admin/orders/3": {
+      "id": 3,
+      "orderNumber": "GG-VDDZ3U",
+      "status": "arrived",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Habiba",
+      "contactPhone": "+2010030000",
+      "city": "alexandria",
+      "deliveryMethod": null,
+      "batch": {
+        "id": 2,
+        "name": "Demo order 2"
+      },
+      "cartUrl": "https://onelink.shein.com/demo-cart-3",
+      "estimatedItemsEgp": "1168.00",
+      "price": {
+        "itemsTotalEgp": "1168.00",
+        "deliveryFeeEgp": null,
+        "totalEgp": "1168.00",
+        "depositEgp": "292.00",
+        "expiresAt": "2026-12-12T16:17:47.033Z"
+      },
+      "paidEgp": "292.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "876.00",
+      "createdAt": "2026-12-11T12:17:46.977Z",
+      "address": null,
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": null,
+      "items": [
+        {
+          "id": 6,
+          "description": "Floral midi dress",
+          "sheinUrl": null,
+          "size": "L",
+          "color": "Blue",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "95.00",
+          "discountedPriceAed": "76.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "80.75",
+          "unitPriceEgp": "808.00",
+          "lineTotalEgp": "808.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 7,
+          "description": "Hair clips, set of 6",
+          "sheinUrl": null,
+          "size": null,
+          "color": null,
+          "quantity": 3,
+          "isHeavy": false,
+          "originalPriceAed": "12.00",
+          "discountedPriceAed": "12.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "12.00",
+          "unitPriceEgp": "120.00",
+          "lineTotalEgp": "360.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 3,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "292.00",
+          "confirmedEgp": "292.00",
+          "instapayReference": "DEMO-3-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-12-12T01:17:47.171Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-12T03:17:47.237Z"
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-12-11T12:17:46.977Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-11T16:17:47.038Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-12T03:17:47.241Z"
+        },
+        {
+          "fromStatus": "deposit_paid",
+          "toStatus": "ordered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-15T21:17:47.713Z"
+        },
+        {
+          "fromStatus": "ordered",
+          "toStatus": "arrived",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-23T21:17:47.808Z"
+        }
+      ]
+    },
+    "/admin/orders/2": {
+      "id": 2,
+      "orderNumber": "GG-4CSYJ5",
+      "status": "delivered",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Nour",
+      "contactPhone": "+2010020000",
+      "city": "cairo",
+      "deliveryMethod": "courier",
+      "batch": {
+        "id": 1,
+        "name": "Demo order 1"
+      },
+      "cartUrl": null,
+      "estimatedItemsEgp": "2530.00",
+      "price": {
+        "itemsTotalEgp": "2430.00",
+        "deliveryFeeEgp": "100.00",
+        "totalEgp": "2530.00",
+        "depositEgp": "720.00",
+        "expiresAt": "2026-11-30T18:17:46.629Z"
+      },
+      "paidEgp": "2530.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "0.00",
+      "createdAt": "2026-11-29T15:17:46.528Z",
+      "address": "2 Demo Street, Cairo",
+      "courierFeeEgp": "100.00",
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": "2026-12-13T09:17:47.624Z",
+      "items": [
+        {
+          "id": 3,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-2-1.html",
+          "size": "39",
+          "color": "Brown",
+          "quantity": 1,
+          "isHeavy": true,
+          "originalPriceAed": "160.00",
+          "discountedPriceAed": "140.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "140.00",
+          "unitPriceEgp": "1750.00",
+          "lineTotalEgp": "1750.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 4,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-2-2.html",
+          "size": "S",
+          "color": "Cream",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "80.00",
+          "discountedPriceAed": "64.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "68.00",
+          "unitPriceEgp": "680.00",
+          "lineTotalEgp": "680.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 5,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-2-3.html",
+          "size": "One size",
+          "color": "Red",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "45.00",
+          "discountedPriceAed": "45.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "45.00",
+          "unitPriceEgp": "450.00",
+          "lineTotalEgp": "0.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 1,
+          "removedReason": "out_of_stock"
+        }
+      ],
+      "payments": [
+        {
+          "id": 2,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "720.00",
+          "confirmedEgp": "720.00",
+          "instapayReference": "DEMO-2-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-11-29T23:17:46.706Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-11-30T00:17:46.788Z"
+        },
+        {
+          "id": 7,
+          "type": "balance",
+          "status": "confirmed",
+          "expectedEgp": "1810.00",
+          "confirmedEgp": "1810.00",
+          "instapayReference": "DEMO-2-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-13T08:17:47.528Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-13T09:17:47.589Z"
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-11-29T15:17:46.528Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-11-29T18:17:46.639Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-11-30T00:17:46.794Z"
+        },
+        {
+          "fromStatus": "deposit_paid",
+          "toStatus": "ordered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-02T12:17:46.939Z"
+        },
+        {
+          "fromStatus": "ordered",
+          "toStatus": "arrived",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-12T03:17:47.376Z"
+        },
+        {
+          "fromStatus": "arrived",
+          "toStatus": "out_for_delivery",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-13T04:17:47.477Z"
+        },
+        {
+          "fromStatus": "out_for_delivery",
+          "toStatus": "delivered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-13T09:17:47.627Z"
+        }
+      ]
+    },
+    "/admin/orders/1": {
+      "id": 1,
+      "orderNumber": "GG-95VEYN",
+      "status": "delivered",
+      "quoteExpired": false,
+      "paymentInReview": false,
+      "contactName": "Salma",
+      "contactPhone": "+2010010000",
+      "city": "alexandria",
+      "deliveryMethod": "courier",
+      "batch": {
+        "id": 1,
+        "name": "Demo order 1"
+      },
+      "cartUrl": null,
+      "estimatedItemsEgp": "1720.00",
+      "price": {
+        "itemsTotalEgp": "1720.00",
+        "deliveryFeeEgp": "50.00",
+        "totalEgp": "1770.00",
+        "depositEgp": "430.00",
+        "expiresAt": "2026-11-30T18:17:46.586Z"
+      },
+      "paidEgp": "1770.00",
+      "refundedEgp": "0.00",
+      "balanceEgp": "0.00",
+      "createdAt": "2026-11-29T13:17:46.468Z",
+      "address": "1 Demo Street, Alexandria",
+      "courierFeeEgp": null,
+      "aedToEgp": "10",
+      "discountLimitPercent": "15",
+      "deliveredAt": "2026-12-13T09:17:47.606Z",
+      "items": [
+        {
+          "id": 1,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-1-1.html",
+          "size": "M",
+          "color": "Black",
+          "quantity": 1,
+          "isHeavy": false,
+          "originalPriceAed": "120.00",
+          "discountedPriceAed": "90.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "102.00",
+          "unitPriceEgp": "1020.00",
+          "lineTotalEgp": "1020.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        },
+        {
+          "id": 2,
+          "description": null,
+          "sheinUrl": "https://ar.shein.com/demo-item-1-2.html",
+          "size": "One size",
+          "color": "Gold",
+          "quantity": 2,
+          "isHeavy": false,
+          "originalPriceAed": "35.00",
+          "discountedPriceAed": "35.00",
+          "suggestedUnitPriceEgp": null,
+          "chargedPriceAed": "35.00",
+          "unitPriceEgp": "350.00",
+          "lineTotalEgp": "700.00",
+          "heavySurchargeEgp": "0.00",
+          "removedQuantity": 0,
+          "removedReason": null
+        }
+      ],
+      "payments": [
+        {
+          "id": 1,
+          "type": "deposit",
+          "status": "confirmed",
+          "expectedEgp": "430.00",
+          "confirmedEgp": "430.00",
+          "instapayReference": "DEMO-1-DEPOSIT",
+          "rejectNote": null,
+          "submittedAt": "2026-11-29T23:17:46.687Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-11-30T00:17:46.747Z"
+        },
+        {
+          "id": 6,
+          "type": "balance",
+          "status": "confirmed",
+          "expectedEgp": "1340.00",
+          "confirmedEgp": "1340.00",
+          "instapayReference": "DEMO-1-BALANCE",
+          "rejectNote": null,
+          "submittedAt": "2026-12-13T08:17:47.513Z",
+          "reviewedBy": "admin@example.com",
+          "reviewedAt": "2026-12-13T09:17:47.565Z"
+        }
+      ],
+      "refunds": [],
+      "history": [
+        {
+          "fromStatus": null,
+          "toStatus": "requested",
+          "changedBy": null,
+          "note": null,
+          "at": "2026-11-29T13:17:46.468Z"
+        },
+        {
+          "fromStatus": "requested",
+          "toStatus": "quoted",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-11-29T18:17:46.601Z"
+        },
+        {
+          "fromStatus": "quoted",
+          "toStatus": "deposit_paid",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-11-30T00:17:46.756Z"
+        },
+        {
+          "fromStatus": "deposit_paid",
+          "toStatus": "ordered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-02T12:17:46.912Z"
+        },
+        {
+          "fromStatus": "ordered",
+          "toStatus": "arrived",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-12T03:17:47.361Z"
+        },
+        {
+          "fromStatus": "arrived",
+          "toStatus": "out_for_delivery",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-13T04:17:47.462Z"
+        },
+        {
+          "fromStatus": "out_for_delivery",
+          "toStatus": "delivered",
+          "changedBy": "admin@example.com",
+          "note": null,
+          "at": "2026-12-13T09:17:47.609Z"
+        }
+      ]
+    }
+  },
+  "filters": {
+    "status=requested": [
+      10,
+      9
+    ],
+    "status=quoted": [
+      8,
+      7
+    ],
+    "status=deposit_paid": [
+      6
+    ],
+    "status=ordered": [],
+    "status=arrived": [
+      5,
+      3
+    ],
+    "status=out_for_delivery": [
+      4
+    ],
+    "status=ready_for_pickup": [],
+    "status=delivered": [
+      2,
+      1
+    ],
+    "status=cancelled": [],
+    "need=price": [
+      10,
+      9,
+      7
+    ],
+    "need=payment_check": [
+      8,
+      4
+    ],
+    "need=batch": [],
+    "need=shein_order": [
+      6
+    ],
+    "need=delivery": [
+      5,
+      4,
+      3
+    ],
+    "batch=3": [
+      6
+    ],
+    "batch=2": [
+      5,
+      4,
+      3
+    ],
+    "batch=1": [
+      2,
+      1
+    ],
+    "depositPaid=true": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1
+    ],
+    "depositPaid=false": [
+      10,
+      9,
+      8,
+      7
+    ]
+  },
+  "previews": {
+    "7": {
+      "sent": {
+        "items": [
+          {
+            "id": 13,
+            "isHeavy": false
+          }
+        ],
+        "discountLimitPercent": "15"
+      },
+      "answer": {
+        "aedToEgp": "10",
+        "items": [
+          {
+            "id": 13,
+            "suggestedUnitPriceEgp": "638.00",
+            "lineTotalEgp": "638.00"
+          }
+        ],
+        "itemsTotalEgp": "638.00",
+        "depositEgp": "160.00"
+      }
+    },
+    "9": {
+      "sent": {
+        "items": [
+          {
+            "id": 15,
+            "isHeavy": false
+          },
+          {
+            "id": 16,
+            "isHeavy": false
+          }
+        ],
+        "discountLimitPercent": "15"
+      },
+      "answer": {
+        "aedToEgp": "10",
+        "items": [
+          {
+            "id": 15,
+            "suggestedUnitPriceEgp": "1275.00",
+            "lineTotalEgp": "1275.00"
+          },
+          {
+            "id": 16,
+            "suggestedUnitPriceEgp": "340.00",
+            "lineTotalEgp": "680.00"
+          }
+        ],
+        "itemsTotalEgp": "1955.00",
+        "depositEgp": "489.00"
+      }
+    }
+  },
+  "screenshot": {
+    "url": "data:image/png;base64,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mEC2f//73xRBYzJkyJAFCxa8/fbbw4YNo137eaY5c+Y8/PDDTz/99MqVKy0bYboukI3OvvPOOxRhodhggw3WX3998iM0FLINZUgeeOABFu1FixY98cQTjzzyyOLFi4MZeBw3btxDDz00e/Zs03/77begwb7DHi0cPnw4DdEcSdj86quvDh48mIJofv7558mTJ/M4depUMLH8hJ9//vnEiRPRAxFF0JgYIEuXLoVy2DNv3jwbhbFjx06aNAk7aaIos5uZV/3QGwmZ5pHqG+S3hho1alx44YU4E4SBBkcccYT9kNCyZcuI33bbbeifeeaZ3r174x8pm2aAjz322DfeeGPmzJlHH330JZdcQjb4w0aXkLgJFMXPiL/88stskp988kkID707d+7M0RT9qlWrCJ1MmTKle/fucAynhGw9evR47bXXLBX3pbbzzz///fffHzhwIK3j8ddff/177713zTXX9OnTh0WVnBm6APkx4MQTT4SNePN+++3Xrl07iqSzjaSgDB06FF+/8sorafGll16iRSYLy4ABJ598MvRjajjttNPsXyXfeOONmc4efPBBy0MIJUAbgtFrgLrjjjvuu+8+ilx77bXnnHPOZZddBtqQ9swzz7z88svJj2Bbz549R44cSVlaJ04G9AiAABRtMa0wCscff/zQoUPRI9988w1h4QVXR3y1642EvgzyWw/+2qxZM5zg3HPPhXJ4PHM8Tdx666316tVjZkV/55134g0333yz8ZNUJyxH+BCOcvXVV+NV8JlJGu93GZIj48eP32effW666ab+/ftT50knncT6uc022xx66KFk/stf/kLkl19+ueWWW9q2bcusT9OsV82bN2drTQYTCIkSHmLb6tWrWTfwy4svvhgOMGuwuJEtQxfWWWcdZgTyU6pFixZ77723/aP9KW2jqpCsvfbaGMB6eNZZZ9nvW9x+++3Y/N133zEvUC2AICDDUsYSTXEmEZhvyz6PkyZNqlWr1kEHHUQcQU9mWA1vmc5Anu7TX+htP3XGMF111VW9evWi0bPPPhuzW7VqZT+qQ3GEXQZYQWB6feCBBzKFoezateuWW2654447AjJ1oilRKXMSMir4ByGy9dZbE+LEhDjZXnvtRcSEtYI5de7cufboQvMw50ysXRTMfNqEb/gZYpXgZ926dbO4C1lh8OZOnTo5DYRku+V+0ws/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"
+  }
+}
