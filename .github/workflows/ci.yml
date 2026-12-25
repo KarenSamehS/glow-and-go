@@ -159,21 +159,3 @@ jobs:
           docker logs live 2>&1 | grep -c 'migrations found' | grep -x 1
       - if: failure()
         run: docker logs live
-
-  # Render builds the same commit from the Dockerfile and swaps it in only if it
-  # starts. Until the secret is set, this does nothing.
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [api, web, compose, live-image]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-    steps:
-      - name: Ask Render to deploy this commit
-        run: |
-          if [ -z "$DEPLOY_HOOK" ]; then
-            echo '::notice::Not deployed: the RENDER_DEPLOY_HOOK_URL secret is not set.'
-            exit 0
-          fi
-          curl -fsS -o /dev/null -X POST "$DEPLOY_HOOK&ref=$GITHUB_SHA"

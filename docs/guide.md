@@ -23,7 +23,6 @@ How the app works, for whoever runs or changes it. For what it is and why it is 
 | `web/src/index.css`        | The brand colors and fonts, for Tailwind               |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `Dockerfile`               | Builds the live site: the API and the site in one      |
-| `render.yaml`              | Tells Render, the host, how to run it                  |
 | `.github/workflows/ci.yml` | The checks GitHub runs, and the deploy from `main`     |
 
 `api/` and `web/` are separate projects, each with its own `package.json`.
@@ -286,19 +285,19 @@ Three free accounts, plus one for emails. Each limit was read on the provider's 
 
 | Part                | Where                                            | Free limits                                                                             |
 | ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| API and site        | [Render](https://render.com/docs/free)           | Sleeps after 15 quiet minutes. 750 hours, 5 GB of traffic and 500 build minutes a month |
+| API and site        | [Railway](https://docs.railway.com/pricing/free-plan) | 30 days with $5 of use, then $5 of use a month and 0.5 GB of memory |
 | Database            | [Neon](https://neon.com/docs/introduction/plans) | 1 GB, 100 compute hours a month, and going back up to 6 hours                           |
 | Screenshots         | [Cloudinary](https://cloudinary.com/pricing)     | 25 credits a month. One credit is 1 GB kept, or 1 GB shown                              |
 | Emails to the owner | [Resend](https://resend.com/pricing)             | 100 a day, 3,000 a month                                                                |
 
-**The first visitor after a quiet spell waits about a minute** on Render's free server. An always-on one costs $7 a month: change `plan` in `render.yaml`. Render itself says not to use free servers for real business.
+Railway needs no card. After the 30-day trial, choose the Free plan and deploy again, or the site stays off. On the Free plan it sleeps when nobody visits, and stops until the next month if it uses up its $5. The Hobby plan keeps it always on for $5 a month, which includes $5 of use.
 
 ### How an update goes live
 
 1. A pull request is merged into `main`, and GitHub runs every check.
-2. If all of them pass, the `deploy` job calls Render's deploy hook.
-3. Render builds the `Dockerfile` and starts it. `api/src/live.ts` applies new migrations, adds missing starting data, then starts the server.
-4. Render switches to the new version once `/api/v1/health` answers. If a step fails, the old version keeps running.
+2. Railway waits for them, and goes on only if all of them pass.
+3. Railway builds the `Dockerfile` and starts it. `api/src/live.ts` applies new migrations, adds missing starting data, then starts the server.
+4. Railway switches to the new version once `/api/v1/health` answers. If a step fails, the old version keeps running.
 
 So a migration must also work with the version before it, which is still running while the migration is applied.
 
@@ -307,8 +306,9 @@ So a migration must also work with the version before it, which is still running
 1. **Neon:** make a project with PostgreSQL 18 in AWS Europe Central 1 (Frankfurt). In **Connect**, turn **Connection pooling** off and copy the connection string. Migrations need a direct connection.
 2. **Cloudinary:** copy the API environment variable, without `CLOUDINARY_URL=` in front and with the real key and secret in it.
 3. **Resend:** make an API key that can only send. Without a domain of your own, emails can only go to the address you signed up with.
-4. **Render:** choose **New**, **Blueprint** and this repository. It reads `render.yaml` and asks for the values below.
-5. **GitHub:** copy the deploy hook from the service's settings in Render into a repository secret named `RENDER_DEPLOY_HOOK_URL`.
+4. **Railway:** make an empty project with an empty service, and connect this repository to it, on the `main` branch. In **Settings**, choose the region **EU West**, turn on **Wait for CI**, and set the health check to `/api/v1/health`. It finds the `Dockerfile` by itself.
+5. In **Variables**, add the values below, then press **Deploy**.
+6. In **Settings**, **Networking**, generate a domain for port 8080.
 
 | Value            | What to put                                        |
 | ---------------- | -------------------------------------------------- |
@@ -318,23 +318,29 @@ So a migration must also work with the version before it, which is still running
 | `ALERT_EMAIL_TO` | The address you signed up to Resend with           |
 | `ADMIN_EMAIL`    | The email you will log in to the dashboard with    |
 | `ADMIN_PASSWORD` | A new password for it, with at least 12 characters |
+| `JWT_SECRET` | A long random text, with at least 32 characters |
+| `TRUSTED_PROXIES` | `2`. See [below](#request-limits-behind-railway) |
 
-Render makes `JWT_SECRET` by itself. `ADMIN_PASSWORD` is only used to create the account, so changing it later does nothing.
+`ADMIN_PASSWORD` is only used to create the account, so changing it later does nothing.
 
 ### A forgotten password
 
-Only someone who can log in to Render can do this. There is no "forgot password" link on the site for a stranger to try.
+Only someone who can log in to Railway can do this. There is no "forgot password" link on the site for a stranger to try.
 
-1. In Render, open the service, then **Environment**.
-2. Add `NEW_ADMIN_PASSWORD` with a new password of at least 12 characters, and save. Render starts the site again.
+1. In Railway, open the service, then **Variables**.
+2. Add `NEW_ADMIN_PASSWORD` with a new password of at least 12 characters, and press **Deploy**. The site starts again.
 3. Log in with the new password. Every device that was logged in is logged out.
 4. Delete `NEW_ADMIN_PASSWORD`. Until then it changes nothing more, but a password should not be left lying around.
 
-If the password is refused, the update fails, the old version keeps running and Render's log says why. The email is `ADMIN_EMAIL`, on the same page.
+If the password is refused, the update fails, the old version keeps running and Railway's log says why. The email is `ADMIN_EMAIL`, on the same page.
+
+### Request limits behind Railway
+
+`TRUSTED_PROXIES` tells the API which address belongs to the visitor. Railway does not document the number, so it was measured on the live site on 26 December 2026. With `1`, everyone who came through the same Railway proxy shared one limit. With `2`, each visitor has their own, and a made-up `X-Forwarded-For` does not get around it. Measure it again if the host changes.
 
 ### Not checked yet
 
-These need the real accounts: the number for `TRUSTED_PROXIES`, Cloudinary's expiring links on the free plan, and Resend.
+Resend's emails, and Cloudinary's expiring links on the free plan.
 
 ## Check your code
 
