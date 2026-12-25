@@ -8,6 +8,7 @@ import {
   cardTitle,
   lineButton,
   mainButton,
+  textButton,
 } from '../../layout/styles.ts';
 import { type Batch, batchList } from '../batches/batches-api.ts';
 import { ConfirmButton } from '../parts/ConfirmButton.tsx';
@@ -171,6 +172,11 @@ function Waiting({
               Open the batch
             </Link>
           </div>
+          <MoveBatch
+            key={order.batch.id}
+            order={order}
+            batchId={order.batch.id}
+          />
         </Step>
       );
     case 'ordered':
@@ -278,6 +284,7 @@ function ChooseBatch({ order }: { order: AdminOrder }) {
           <BatchForm
             order={order}
             open={batches.filter(({ status }) => status === 'open')}
+            button="Add to batch"
           />
         )}
       </Loaded>
@@ -285,7 +292,36 @@ function ChooseBatch({ order }: { order: AdminOrder }) {
   );
 }
 
-function BatchForm({ order, open }: { order: AdminOrder; open: Batch[] }) {
+function MoveBatch({ order, batchId }: { order: AdminOrder; batchId: number }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { data: batches = [] } = useQuery(batchList());
+  const others = batches.filter(
+    ({ id, status }) => status === 'open' && id !== batchId,
+  );
+  if (others.length === 0) return null;
+  if (isOpen) return <BatchForm order={order} open={others} button="Move it" />;
+  return (
+    <div>
+      <button
+        type="button"
+        className={textButton}
+        onClick={() => setIsOpen(true)}
+      >
+        Move to another batch
+      </button>
+    </div>
+  );
+}
+
+function BatchForm({
+  order,
+  open,
+  button,
+}: {
+  order: AdminOrder;
+  open: Batch[];
+  button: string;
+}) {
   const adding = useChange((batchId: number) =>
     changeOrder(order.id, { batchId }),
   );
@@ -324,7 +360,7 @@ function BatchForm({ order, open }: { order: AdminOrder; open: Batch[] }) {
           className={mainButton}
           disabled={adding.isPending}
         >
-          Add to batch
+          {button}
         </button>
       </div>
       <Problem error={adding.error} />

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { cairoDay } from '../common/cairo-day';
 import { Decimal } from '../common/money';
+import { findNextBatch } from '../orders/next-batch';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PublicSettingsDto, SettingsDto } from './settings.dto';
 
@@ -54,14 +54,7 @@ export class SettingsService {
     const [pricing, quoteHours, nextBatch] = await Promise.all([
       this.getPricing(),
       this.getQuoteHours(),
-      this.prisma.batch.findFirst({
-        where: {
-          status: 'open',
-          orderDate: { gte: new Date(cairoDay(new Date())) },
-        },
-        orderBy: { orderDate: 'asc' },
-        select: { orderDate: true },
-      }),
+      findNextBatch(this.prisma),
     ]);
     return {
       depositPercent: pricing.depositPercent.toString(),

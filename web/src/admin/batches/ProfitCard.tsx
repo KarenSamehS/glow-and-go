@@ -18,7 +18,11 @@ export function ProfitCard({ profit }: { profit: BatchProfit }) {
         />
         <AmountRow
           label="Paid to SHEIN"
-          amount={`− ${formatEgp(profit.paidEgp)}`}
+          amount={
+            profit.paidEgp === null
+              ? 'Not known yet'
+              : `− ${formatEgp(profit.paidEgp)}`
+          }
         />
         <AmountRow
           label="Weight charges"
@@ -45,16 +49,8 @@ export function ProfitCard({ profit }: { profit: BatchProfit }) {
   );
 }
 
-function missingCosts(missing: BatchProfit['missing']): string[] {
-  const { itemsWithoutSheinOrder, paidPrices, rates } = missing;
+function missingCosts({ paidPrices, rate }: BatchProfit['missing']): string[] {
   const reasons = [];
-  if (itemsWithoutSheinOrder > 0) {
-    reasons.push(
-      itemsWithoutSheinOrder === 1
-        ? '1 item is not in a SHEIN order yet'
-        : `${itemsWithoutSheinOrder} items are not in a SHEIN order yet`,
-    );
-  }
   if (paidPrices > 0) {
     reasons.push(
       paidPrices === 1
@@ -62,12 +58,6 @@ function missingCosts(missing: BatchProfit['missing']): string[] {
         : `${paidPrices} items have no AED price`,
     );
   }
-  if (rates > 0) {
-    reasons.push(
-      rates === 1
-        ? '1 SHEIN order has no rate'
-        : `${rates} SHEIN orders have no rate`,
-    );
-  }
+  if (rate) reasons.push('The rate is not typed yet');
   return reasons;
 }

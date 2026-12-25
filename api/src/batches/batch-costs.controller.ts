@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  HttpCode,
   Param,
   Patch,
   Post,
@@ -14,10 +13,7 @@ import {
   BatchProfitDto,
   ChangeWeightChargeDto,
   CreateWeightChargeDto,
-  SaveSheinOrderDto,
-  SaveSheinOrderItemsDto,
-  SheinOrderIdDto,
-  SheinOrderItemIdDto,
+  SaveCostsDto,
   WeightChargeIdDto,
 } from './batch-costs.dto';
 import { BatchCostsService } from './batch-costs.service';
@@ -39,57 +35,19 @@ export class BatchCostsController {
     return this.costs.profit(id);
   }
 
-  /** Adds an empty SHEIN order. The rate can be typed later. */
-  @Post('shein-orders')
-  async createSheinOrder(
-    @Param() { id }: BatchIdDto,
-    @Body() body: SaveSheinOrderDto,
-  ): Promise<BatchProfitDto> {
-    await this.costs.createSheinOrder(id, body);
-    return this.costs.profit(id);
-  }
-
-  @Patch('shein-orders/:sheinOrderId')
-  async updateSheinOrder(
-    @Param() { id, sheinOrderId }: SheinOrderIdDto,
-    @Body() body: SaveSheinOrderDto,
-  ): Promise<BatchProfitDto> {
-    await this.costs.updateSheinOrder(id, sheinOrderId, body);
-    return this.costs.profit(id);
-  }
-
-  @Delete('shein-orders/:sheinOrderId')
-  @ApiConflictResponse({ description: 'It still has items.' })
-  async deleteSheinOrder(
-    @Param() { id, sheinOrderId }: SheinOrderIdDto,
-  ): Promise<BatchProfitDto> {
-    await this.costs.deleteSheinOrder(id, sheinOrderId);
-    return this.costs.profit(id);
-  }
-
   /**
-   * Puts items in the SHEIN order, sets what was paid for them, or both: all of
-   * them, or none if one is refused. An item in another one moves here.
+   * Saves the batch's rate, what was paid for its items, or both: all that is
+   * sent, or nothing if one item is refused.
    */
-  @Post('shein-orders/:sheinOrderId/items')
-  @HttpCode(200)
+  @Patch('costs')
   @ApiConflictResponse({
     description: 'An item is in another batch, or its deposit is not paid.',
   })
-  async saveItems(
-    @Param() { id, sheinOrderId }: SheinOrderIdDto,
-    @Body() { items }: SaveSheinOrderItemsDto,
+  async saveCosts(
+    @Param() { id }: BatchIdDto,
+    @Body() body: SaveCostsDto,
   ): Promise<BatchProfitDto> {
-    await this.costs.saveItems(id, sheinOrderId, items);
-    return this.costs.profit(id);
-  }
-
-  /** Takes an item out of the SHEIN order and empties what was paid for it. */
-  @Delete('shein-orders/:sheinOrderId/items/:itemId')
-  async takeItemOut(
-    @Param() { id, sheinOrderId, itemId }: SheinOrderItemIdDto,
-  ): Promise<BatchProfitDto> {
-    await this.costs.takeItemOut(id, sheinOrderId, itemId);
+    await this.costs.saveCosts(id, body);
     return this.costs.profit(id);
   }
 

@@ -31,22 +31,15 @@ export interface BatchItem {
   toldEgp: string;
   /** For all the pieces together. Null until it is typed. */
   paidAed: string | null;
-}
-
-export interface SheinOrder {
-  id: number;
-  reference: string | null;
-  aedToEgp: string | null;
-  items: BatchItem[];
-  toldEgp: string;
-  paidAed: string;
+  /** The same in EGP. Null until the rate is typed too. */
   paidEgp: string | null;
 }
 
 export interface BatchProfit {
   batch: { id: number; name: string };
-  sheinOrders: SheinOrder[];
-  itemsWithoutSheinOrder: BatchItem[];
+  /** What 1 AED cost Karen. Null until it is typed. */
+  aedToEgp: string | null;
+  items: BatchItem[];
   weightCharges: {
     id: number;
     amountEgp: string;
@@ -54,16 +47,13 @@ export interface BatchProfit {
     createdAt: string;
   }[];
   toldEgp: string;
-  paidEgp: string;
+  paidAed: string;
+  paidEgp: string | null;
   weightEgp: string;
   profitEgp: string;
-  /** False while something in `missing` is above 0. */
+  /** False while something is missing, or the batch has no items. */
   isFinal: boolean;
-  missing: {
-    itemsWithoutSheinOrder: number;
-    paidPrices: number;
-    rates: number;
-  };
+  missing: { paidPrices: number; rate: boolean };
 }
 
 export const batchList = () => adminQuery<Batch[]>('/admin/batches');
@@ -76,42 +66,14 @@ export const changeBatch = (
   id: number,
   change: Partial<Pick<Batch, 'name' | 'orderDate' | 'status' | 'notes'>>,
 ) => sendToAdmin('PATCH', `/admin/batches/${id}`, change);
-export const addOrders = (id: number, orderIds: number[]) =>
-  sendToAdmin('POST', `/admin/batches/${id}/orders`, { orderIds });
 
-/** `null` empties a field. */
-export interface SheinOrderDetails {
-  reference: string | null;
-  aedToEgp: string | null;
+/** What is left out stays as it is, and `null` empties it. */
+export interface CostsChange {
+  aedToEgp?: string | null;
+  items?: { id: number; paidAed: string | null }[];
 }
-export const createSheinOrder = (batchId: number) =>
-  sendToAdmin<BatchProfit>(
-    'POST',
-    `/admin/batches/${batchId}/shein-orders`,
-    {},
-  );
-export const changeSheinOrder = (
-  batchId: number,
-  id: number,
-  change: Partial<SheinOrderDetails>,
-) =>
-  sendToAdmin('PATCH', `/admin/batches/${batchId}/shein-orders/${id}`, change);
-export const deleteSheinOrder = (batchId: number, id: number) =>
-  sendToAdmin('DELETE', `/admin/batches/${batchId}/shein-orders/${id}`);
-/** Puts items in, sets what was paid for them, or both. */
-export const saveSheinItems = (
-  batchId: number,
-  id: number,
-  items: { id: number; paidAed?: string | null }[],
-) =>
-  sendToAdmin('POST', `/admin/batches/${batchId}/shein-orders/${id}/items`, {
-    items,
-  });
-export const takeSheinItemOut = (batchId: number, id: number, itemId: number) =>
-  sendToAdmin(
-    'DELETE',
-    `/admin/batches/${batchId}/shein-orders/${id}/items/${itemId}`,
-  );
+export const saveCosts = (batchId: number, change: CostsChange) =>
+  sendToAdmin('PATCH', `/admin/batches/${batchId}/costs`, change);
 
 /** Adds one each time it is sent. */
 export const addWeightCharge = (

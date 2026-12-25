@@ -7,9 +7,9 @@ import { createTestDatabase } from './test-database';
 import { BAG, DRESS, orderMaker, SETTINGS } from './test-orders';
 
 interface Profit {
-  sheinOrders: { id: number; items: { id: number }[] }[];
+  aedToEgp: string | null;
+  items: { id: number; paidAed: string | null }[];
   weightCharges: { id: number; amountEgp: string }[];
-  itemsWithoutSheinOrder: { id: number }[];
   profitEgp: string;
   isFinal: boolean;
 }
@@ -70,8 +70,6 @@ describe('Batch costs and profit (e2e)', () => {
     return response.body as Profit;
   };
   const profit = () => change('get', '/profit');
-  const newSheinOrder = async (body = {}) =>
-    (await change('post', '/shein-orders', body)).sheinOrders.at(-1)!.id;
   const paidOrder = () => orders.priced({ batchId, status: 'deposit_paid' });
 
   it('goes from an empty batch to a final profit', async () => {
@@ -90,60 +88,42 @@ describe('Batch costs and profit (e2e)', () => {
       removedQuantity: 0,
       removedReason: null,
       paidAed: null,
+      paidEgp: null,
     });
     const dressLine = { ...line(DRESS, dress.id), toldEgp: '1320.00' };
     const bagLine = { ...line(BAG, bag.id), toldEgp: '1090.00' };
     expect(await profit()).toEqual({
       batch: { id: batchId, name: 'January' },
-      sheinOrders: [],
-      itemsWithoutSheinOrder: [dressLine, bagLine],
+      aedToEgp: null,
+      items: [dressLine, bagLine],
       weightCharges: [],
       toldEgp: '2410.00',
-      paidEgp: '0.00',
+      paidAed: '0.00',
+      paidEgp: null,
       weightEgp: '0.00',
       profitEgp: '2410.00',
       isFinal: false,
-      missing: { itemsWithoutSheinOrder: 2, paidPrices: 0, rates: 0 },
+      missing: { paidPrices: 2, rate: true },
     });
 
-    const first = await newSheinOrder({ reference: ' GSH123 ' });
-    const second = await newSheinOrder({ aedToEgp: '14.5' });
-    await change('post', `/shein-orders/${first}/items`, {
-      items: [{ id: dress.id }],
-    });
-    await change('post', `/shein-orders/${second}/items`, {
+    await change('patch', '/costs', {
+      aedToEgp: '14.5',
       items: [{ id: bag.id, paidAed: '55.50' }],
     });
-    await change('post', `/shein-orders/${first}/items`, {
+    await change('patch', '/costs', {
       items: [{ id: dress.id, paidAed: '48' }],
     });
-    await change('patch', `/shein-orders/${first}`, { aedToEgp: '14' });
+    await change('patch', '/costs', { aedToEgp: '14.25' });
     await change('post', '/weight-charges', { amountEgp: '300' });
     await change('post', '/weight-charges', { amountEgp: '120.50', note: 'B' });
 
     expect(await profit()).toEqual({
       batch: { id: batchId, name: 'January' },
-      sheinOrders: [
-        {
-          id: first,
-          reference: 'GSH123',
-          aedToEgp: '14',
-          items: [{ ...dressLine, paidAed: '48.00' }],
-          toldEgp: '1320.00',
-          paidAed: '48.00',
-          paidEgp: '672.00',
-        },
-        {
-          id: second,
-          reference: null,
-          aedToEgp: '14.5',
-          items: [{ ...bagLine, paidAed: '55.50' }],
-          toldEgp: '1090.00',
-          paidAed: '55.50',
-          paidEgp: '804.75',
-        },
+      aedToEgp: '14.25',
+      items: [
+        { ...dressLine, paidAed: '48.00', paidEgp: '684.00' },
+        { ...bagLine, paidAed: '55.50', paidEgp: '790.88' },
       ],
-      itemsWithoutSheinOrder: [],
       weightCharges: [
         {
           id: expect.any(Number) as number,
@@ -159,21 +139,20 @@ describe('Batch costs and profit (e2e)', () => {
         },
       ],
       toldEgp: '2410.00',
-      paidEgp: '1476.75',
+      paidAed: '103.50',
+      paidEgp: '1474.88',
       weightEgp: '420.50',
-      profitEgp: '512.75',
+      profitEgp: '514.62',
       isFinal: true,
-      missing: { itemsWithoutSheinOrder: 0, paidPrices: 0, rates: 0 },
+      missing: { paidPrices: 0, rate: false },
     });
   });
 
   it('shows customers none of it', async () => {
     const order = await paidOrder();
-    const id = await newSheinOrder({
+    await change('patch', '', { notes: 'SECRET' });
+    await change('patch', '/costs', {
       aedToEgp: '14.3217',
-      reference: 'SECRET',
-    });
-    await change('post', `/shein-orders/${id}/items`, {
       items: [{ id: order.items[0].id, paidAed: '47.11' }],
     });
     await change('post', '/weight-charges', { amountEgp: '313.13' });
@@ -184,7 +163,7 @@ describe('Batch costs and profit (e2e)', () => {
     const text = JSON.stringify(tracked.body);
     expect(text).toContain(order.orderNumber);
     expect(text).not.toMatch(
-      /14\.32|SECRET|47\.11|313\.13|paidAed|profit|weight|sheinOrder|batch/i,
+      /14\.32|SECRET|47\.11|313\.13|paidAed|profit|weight|notes|batch/i,
     );
     await request(app.getHttpServer())
       .get(`/api/v1/admin/batches/${batchId}/profit`)
@@ -197,7 +176,7 @@ describe('Batch costs and profit (e2e)', () => {
       await orders.requested({ batchId });
       await orders.priced({ batchId, status: 'cancelled' });
       expect(await profit()).toMatchObject({
-        itemsWithoutSheinOrder: [],
+        items: [],
         toldEgp: '0.00',
         isFinal: false,
       });
@@ -212,15 +191,15 @@ describe('Batch costs and profit (e2e)', () => {
         .send({ removedQuantity: 1, reason: 'out_of_stock' })
         .expect(200);
       expect(await profit()).toMatchObject({
-        itemsWithoutSheinOrder: [{ id: dress.id }],
+        items: [{ id: dress.id }],
         toldEgp: '1320.00',
       });
     });
 
     it('keeps the cost, but no sale, of a bought item that was cancelled', async () => {
       const order = await paidOrder();
-      const id = await newSheinOrder({ aedToEgp: '14' });
-      await change('post', `/shein-orders/${id}/items`, {
+      await change('patch', '/costs', {
+        aedToEgp: '14',
         items: order.items.map((item) => ({ id: item.id, paidAed: '10' })),
       });
       await prisma.order.update({
@@ -232,88 +211,61 @@ describe('Batch costs and profit (e2e)', () => {
         profitEgp: '-280.00',
       });
       // SHEIN gave the money back, so the price can still be corrected.
-      const refunded = await change('post', `/shein-orders/${id}/items`, {
+      const refunded = await change('patch', '/costs', {
         items: order.items.map((item) => ({ id: item.id, paidAed: '0' })),
       });
       expect(refunded.profitEgp).toBe('0.00');
     });
   });
 
-  describe('SHEIN orders', () => {
-    it('moves an item to another one and keeps its paid price', async () => {
-      const [item] = (await paidOrder()).items;
-      const [a, b] = [await newSheinOrder(), await newSheinOrder()];
-      await change('post', `/shein-orders/${a}/items`, {
-        items: [{ id: item.id, paidAed: '48' }],
-      });
-      const moved = await change('post', `/shein-orders/${b}/items`, {
-        items: [{ id: item.id }],
-      });
-      expect(moved.sheinOrders).toMatchObject([
-        { id: a, items: [] },
-        { id: b, items: [{ id: item.id, paidAed: '48.00' }] },
-      ]);
-    });
+  describe('the rate and the paid prices', () => {
+    const costs = (...items: unknown[]) => send('patch', '/costs', { items });
 
-    it('empties a paid price or a rate with null', async () => {
-      const [item] = (await paidOrder()).items;
-      const id = await newSheinOrder({ aedToEgp: '14', reference: 'X' });
-      await change('post', `/shein-orders/${id}/items`, {
-        items: [{ id: item.id, paidAed: '48' }],
+    it('empties them with null, and keeps what is left out', async () => {
+      const [dress, bag] = (await paidOrder()).items;
+      await change('patch', '/costs', {
+        aedToEgp: '14',
+        items: [
+          { id: dress.id, paidAed: '48' },
+          { id: bag.id, paidAed: '50' },
+        ],
       });
-      await change('post', `/shein-orders/${id}/items`, {
-        items: [{ id: item.id, paidAed: null }],
-      });
-      const body = await change('patch', `/shein-orders/${id}`, {
-        aedToEgp: null,
-      });
-      expect(body.sheinOrders).toMatchObject([
-        { reference: 'X', aedToEgp: null, items: [{ paidAed: null }] },
-      ]);
-    });
-
-    it('takes an item out, which also empties its paid price', async () => {
-      const [item] = (await paidOrder()).items;
-      const id = await newSheinOrder();
-      await change('post', `/shein-orders/${id}/items`, {
-        items: [{ id: item.id, paidAed: '48' }],
-      });
-      await send('delete', `/shein-orders/${id}`).expect(409);
-      const body = await change(
-        'delete',
-        `/shein-orders/${id}/items/${item.id}`,
-      );
-      expect(body.itemsWithoutSheinOrder).toContainEqual(
-        expect.objectContaining({ id: item.id, paidAed: null }),
-      );
-      await send('delete', `/shein-orders/${id}/items/${item.id}`).expect(404);
       expect(
-        (await change('delete', `/shein-orders/${id}`)).sheinOrders,
-      ).toEqual([]);
+        await change('patch', '/costs', {
+          items: [{ id: dress.id, paidAed: null }],
+        }),
+      ).toMatchObject({
+        aedToEgp: '14',
+        items: [{ paidAed: null }, { paidAed: '50.00' }],
+      });
+      expect(await change('patch', '/costs', { aedToEgp: null })).toMatchObject(
+        { aedToEgp: null, items: [{ paidAed: null }, { paidAed: '50.00' }] },
+      );
     });
 
-    it('takes all the items sent or none', async () => {
+    it('saves all that was sent or nothing', async () => {
       const good = (await paidOrder()).items[0].id;
       const unpaid = (await orders.priced({ batchId })).items[0].id;
       const elsewhere = (await orders.priced({ status: 'deposit_paid' }))
         .items[0].id;
-      const id = await newSheinOrder();
-      const add = (...ids: number[]) =>
-        send('post', `/shein-orders/${id}/items`, {
-          items: ids.map((id) => ({ id })),
+      const save = (...ids: number[]) =>
+        send('patch', '/costs', {
+          aedToEgp: '14',
+          items: ids.map((id) => ({ id, paidAed: '5' })),
         });
-      await add(good, unpaid).expect(409);
-      await add(good, elsewhere).expect(409);
-      await add(good, 999999).expect(404);
-      await add(good, good).expect(400);
-      expect((await profit()).sheinOrders).toMatchObject([{ items: [] }]);
+      await save(good, unpaid).expect(409);
+      await save(good, elsewhere).expect(409);
+      await save(good, 999999).expect(404);
+      await save(good, good).expect(400);
+      const body = await profit();
+      expect(body.aedToEgp).toBeNull();
+      expect(body.items.map(({ paidAed }) => paidAed)).toEqual([null, null]);
     });
 
-    it('keeps an order in the batch while SHEIN orders hold its items', async () => {
+    it('keeps an order in the batch while its items have paid prices', async () => {
       const order = await paidOrder();
-      const id = await newSheinOrder();
-      const path = `/shein-orders/${id}/items`;
-      await change('post', path, { items: [{ id: order.items[0].id }] });
+      const id = order.items[0].id;
+      await costs({ id, paidAed: '48' }).expect(200);
       const other = await createBatch();
       const move = () =>
         send('post', '/orders', { orderIds: [order.id] }, other.id);
@@ -323,18 +275,15 @@ describe('Batch costs and profit (e2e)', () => {
       );
       // The batch it is already in changes nothing, so it is fine.
       await send('post', '/orders', { orderIds: [order.id] }).expect(200);
-      await change('delete', `${path}/${order.items[0].id}`);
+      await costs({ id, paidAed: null }).expect(200);
       await move().expect(200);
     });
 
-    it('never leaves an item in a batch its order has left', async () => {
+    it('never saves a price in a batch the order has left', async () => {
       const order = await paidOrder();
-      const id = await newSheinOrder();
       const other = await createBatch();
       const answers = await Promise.all([
-        send('post', `/shein-orders/${id}/items`, {
-          items: [{ id: order.items[0].id }],
-        }),
+        costs({ id: order.items[0].id, paidAed: '48' }),
         send('post', '/orders', { orderIds: [order.id] }, other.id),
       ]);
       const statuses = answers.map(({ status }) => status).sort();
@@ -359,45 +308,42 @@ describe('Batch costs and profit (e2e)', () => {
   });
 
   it('finds only what is in the batch', async () => {
-    const id = await newSheinOrder();
+    const { id } = (await paidOrder()).items[0];
     const [{ id: chargeId }] = (
       await change('post', '/weight-charges', { amountEgp: '1' })
     ).weightCharges;
     const other = (await createBatch()).id;
     const charge = { amountEgp: '2' };
     for (const batch of [other, 999999]) {
-      await send('patch', `/shein-orders/${id}`, {}, batch).expect(404);
-      await send('delete', `/shein-orders/${id}`, {}, batch).expect(404);
       await send(
-        'post',
-        `/shein-orders/${id}/items`,
-        { items: [{ id: 1 }] },
+        'patch',
+        '/costs',
+        { items: [{ id, paidAed: '1' }] },
         batch,
-      ).expect(404);
+      ).expect(batch === other ? 409 : 404);
       const path = `/weight-charges/${chargeId}`;
       await send('patch', path, charge, batch).expect(404);
       await send('delete', path, {}, batch).expect(404);
     }
     await send('get', '/profit', {}, 999999).expect(404);
-    await send('post', '/shein-orders', {}, 999999).expect(404);
+    await send('patch', '/costs', { aedToEgp: '14' }, 999999).expect(404);
     await send('post', '/weight-charges', charge, 999999).expect(404);
   });
 
   it.each([
-    ['/shein-orders', { aedToEgp: '0' }],
-    ['/shein-orders', { aedToEgp: '145' }],
-    ['/shein-orders', { aedToEgp: 14 }],
-    ['/shein-orders', { reference: '' }],
-    ['/weight-charges', {}],
-    ['/weight-charges', { amountEgp: '0' }],
-    ['/weight-charges', { amountEgp: '-5' }],
-    ['/weight-charges', { amountEgp: '1.234' }],
-    ['/shein-orders/1/items', {}],
-    ['/shein-orders/1/items', { items: [] }],
-    ['/shein-orders/1/items', { items: [{ paidAed: '1' }] }],
-    ['/shein-orders/1/items', { items: [{ id: 1, paidAed: '-1' }] }],
-    ['/shein-orders/1/items', { items: ['x'] }],
-  ])('POST %s refuses %j', async (path, body) => {
-    await send('post', path, body).expect(400);
+    ['post', '/weight-charges', {}],
+    ['post', '/weight-charges', { amountEgp: '0' }],
+    ['post', '/weight-charges', { amountEgp: '-5' }],
+    ['post', '/weight-charges', { amountEgp: '1.234' }],
+    ['patch', '/costs', { aedToEgp: '0' }],
+    ['patch', '/costs', { aedToEgp: '145' }],
+    ['patch', '/costs', { aedToEgp: 14 }],
+    ['patch', '/costs', { items: null }],
+    ['patch', '/costs', { items: [{ id: 1 }] }],
+    ['patch', '/costs', { items: [{ paidAed: '1' }] }],
+    ['patch', '/costs', { items: [{ id: 1, paidAed: '-1' }] }],
+    ['patch', '/costs', { items: ['x'] }],
+  ] as const)('%s %s refuses %j', async (method, path, body) => {
+    await send(method, path, body).expect(400);
   });
 });

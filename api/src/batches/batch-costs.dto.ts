@@ -2,13 +2,13 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsInt,
   IsOptional,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsDecimalText } from '../common/is-decimal-text';
@@ -25,42 +25,12 @@ const MAX_PAID_AED = '989999.01';
 // Far above any real charge, to catch typing mistakes.
 const MAX_WEIGHT_CHARGE_EGP = '9999999.99';
 
-export class SheinOrderIdDto extends BatchIdDto {
-  @IsId()
-  sheinOrderId: number;
-}
-
-export class SheinOrderItemIdDto extends SheinOrderIdDto {
-  @IsId()
-  itemId: number;
-}
-
 export class WeightChargeIdDto extends BatchIdDto {
   @IsId()
   chargeId: number;
 }
 
-/** What is left out stays as it is. Null empties it. */
-export class SaveSheinOrderDto {
-  /**
-   * SHEIN's order number, or any name that helps to find it.
-   * @example 'SHEIN order 1'
-   */
-  @IsOptional()
-  @IsShortText({ max: 100 })
-  reference?: string | null;
-
-  /**
-   * What 1 AED cost in EGP that day. It does not change what customers pay.
-   * The top limit is there to catch typing 140 for 14.0.
-   * @example '14'
-   */
-  @IsOptional()
-  @IsDecimalText({ decimals: 4, max: '100' })
-  aedToEgp?: string | null;
-}
-
-export class SheinOrderItemDto {
+export class PaidPriceDto {
   /**
    * The id of an item on a customer's order.
    * @example 1
@@ -71,23 +41,33 @@ export class SheinOrderItemDto {
   id: number;
 
   /**
-   * What SHEIN was paid for all the pieces of this item together. If it is left
-   * out it stays as it is, and null empties it.
+   * What SHEIN was paid for all the pieces of this item together. Null empties
+   * it.
    * @example '80'
    */
-  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsDecimalText({ decimals: 2, max: MAX_PAID_AED, allowZero: true })
-  paidAed?: string | null;
+  paidAed: string | null;
 }
 
-export class SaveSheinOrderItemsDto {
+/** What is left out stays as it is. */
+export class SaveCostsDto {
+  /**
+   * What 1 AED cost in EGP. It does not change what customers pay. Null empties
+   * it. The top limit is there to catch typing 140 for 14.0.
+   * @example '14'
+   */
+  @IsOptional()
+  @IsDecimalText({ decimals: 4, max: '100' })
+  aedToEgp?: string | null;
+
+  @MayBeLeftOut()
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(MAX_ITEMS)
-  @ArrayUnique((item: SheinOrderItemDto | null) => item?.id)
+  @ArrayUnique((item: PaidPriceDto | null) => item?.id)
   @ValidateNested({ each: true })
-  @Type(() => SheinOrderItemDto)
-  items: SheinOrderItemDto[];
+  @Type(() => PaidPriceDto)
+  items?: PaidPriceDto[];
 }
 
 export class CreateWeightChargeDto {
@@ -145,18 +125,7 @@ export class BatchItemDto {
 
   /** What SHEIN was paid for all the pieces. Null until it is typed. */
   paidAed: string | null;
-}
-
-export class SheinOrderDto {
-  id: number;
-  reference: string | null;
-  /** Null until it is typed. */
-  aedToEgp: string | null;
-  items: BatchItemDto[];
-  toldEgp: string;
-  /** The paid prices typed so far. */
-  paidAed: string;
-  /** The same in EGP. Null until the rate is typed. */
+  /** The same in EGP, at the batch's rate. Null until both are typed. */
   paidEgp: string | null;
 }
 
@@ -167,29 +136,32 @@ export class WeightChargeDto {
   createdAt: Date;
 }
 
-/** How many of each are still missing before the profit is final. */
+/** What is still missing before the profit is final. */
 export class MissingCostsDto {
-  itemsWithoutSheinOrder: number;
   paidPrices: number;
-  rates: number;
+  rate: boolean;
 }
 
 export class BatchProfitDto {
   batch: OrderBatchDto;
-  sheinOrders: SheinOrderDto[];
-  /** Items with a paid deposit that still need to go in a SHEIN order. */
-  itemsWithoutSheinOrder: BatchItemDto[];
+  /** What 1 AED cost. Null until it is typed. */
+  aedToEgp: string | null;
+  /** Items of orders whose deposit is paid, order by order. */
+  items: BatchItemDto[];
   /** They belong to the whole batch, and all of them count. */
   weightCharges: WeightChargeDto[];
 
   toldEgp: string;
-  paidEgp: string;
+  /** The paid prices typed so far. */
+  paidAed: string;
+  /** The items' `paidEgp` added up. Null until the rate is typed. */
+  paidEgp: string | null;
   weightEgp: string;
   /** toldEgp - paidEgp - weightEgp. Below zero is a loss. */
   profitEgp: string;
 
   /**
-   * False while a paid price or a rate is missing, or if the batch has no items.
+   * False while a paid price or the rate is missing, or if the batch has no items.
    * The profit then counts only what is known so far.
    */
   isFinal: boolean;

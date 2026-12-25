@@ -9,7 +9,7 @@ import { logOut } from './session.ts';
 const PAGES = [
   { to: '/admin', label: 'Orders', need: 'price' },
   { to: '/admin/payments', label: 'Payments', need: 'payment_check' },
-  { to: '/admin/batches', label: 'Batches', need: null },
+  { to: '/admin/batches', label: 'Batches', need: 'batch' },
   { to: '/admin/settings', label: 'Settings', need: null },
 ] as const;
 

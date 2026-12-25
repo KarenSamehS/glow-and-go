@@ -378,6 +378,6 @@ describe('Cart orders (e2e)', () => {
     ).toMatchObject({ items: lines });
     expect(
       await bodyOf(admin('get', `batches/${batch.id}/profit`)),
-    ).toMatchObject({ itemsWithoutSheinOrder: lines });
+    ).toMatchObject({ items: lines });
   });
 });
