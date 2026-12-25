@@ -3,8 +3,8 @@ import type { Email, EmailSender } from './email-sender';
 const TIMEOUT_MS = 15_000;
 
 /**
- * Sends through Resend's web API. Ordinary email (SMTP) would not work, because
- * Render blocks its ports on free servers.
+ * Sends through Resend's web API. Ordinary email (SMTP) needs ports that hosts
+ * often block on free servers.
  */
 export class ResendSender implements EmailSender {
   /** `address` changes only in tests, which must not reach the real one. */

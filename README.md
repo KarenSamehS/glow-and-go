@@ -126,8 +126,8 @@ Every pull request also:
 - starts everything with Docker Compose, and takes one order through it to a paid deposit;
 - builds the production image, limits it to the free server's 512 MB, and does the same.
 
-A merge to `main` is deployed only if all of that passes, once the hosting is connected.
+A merge to `main` goes live only if all of that passes.
 
 ## Status
 
-The site is online on [Railway](https://railway.com). It has not taken a real customer's order yet, and emails, payment screenshots and request limits are still being checked there.
+The site is online on [Railway](https://railway.com). It has not taken a real customer's order yet, and emails and payment screenshots are still being checked there.
