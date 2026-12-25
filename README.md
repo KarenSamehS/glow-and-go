@@ -92,7 +92,7 @@ One visitor can send 10 orders in 10 minutes and track 20 times a minute. After 
 
 The page shows one next step at a time: wait for the price, pay the deposit, choose delivery or pickup, or pay the rest. It asks the API again whenever the customer comes back to it, such as from the InstaPay app. The API decides what is due; the page only shows it. Times are shown in Egypt's time zone.
 
-The page tells customers the rules on cancelling and refunds before they pay. **Those rules still need a lawyer's check before the site goes live.** To change the text, edit `web/src/track/PaymentCard.tsx`, and `web/src/track/NextStep.tsx` for the 24 hours to report a problem.
+The page tells customers the rules on cancelling and refunds before they pay. To change the text, edit `web/src/track/PaymentCard.tsx`, and `web/src/track/NextStep.tsx` for the 24 hours to report a problem.
 
 ## Admin login
 
