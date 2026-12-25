@@ -28,7 +28,8 @@ export async function createTestDatabase(
     | 'order_changes'
     | 'batches'
     | 'payments'
-    | 'alerts',
+    | 'alerts'
+    | 'settings',
 ) {
   const database = `glow_and_go_test_${name}`;
   const server = connect(new URL('/postgres', serverUrl).href);
