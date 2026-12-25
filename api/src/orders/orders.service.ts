@@ -1,17 +1,23 @@
 import { createHash } from 'node:crypto';
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { AlertsService } from '../alerts/alerts.service';
-import { type Decimal, formatMoney, moneyOrNull } from '../common/money';
+import { Decimal, formatMoney, moneyOrNull } from '../common/money';
+import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { QuotesService } from '../quotes/quotes.service';
 import { SettingsService } from '../settings/settings.service';
+import { changeDelivery, getCourierFee } from './change-delivery';
+import type { ChooseDeliveryDto } from './choose-delivery.dto';
 import type { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
 import { confirmedPrice } from './confirmed-price';
 import { findCustomerOrder } from './find-customer-order';
-import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
+import { lockOrder } from './lock-order';
 import { newOrderNumber } from './order-number';
 import { getPaymentDue } from './payment-due';
 import type { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
@@ -23,13 +29,14 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
-    private readonly quotes: QuotesService,
+    private readonly exchangeRates: ExchangeRatesService,
     private readonly settings: SettingsService,
     private readonly alerts: AlertsService,
   ) {}
 
   /**
-   * Saves a request. Karen confirms its real price later.
+   * Saves a request. The customer gets an order number and no price, because
+   * Karen confirms every price first. The suggested one is for Karen only.
    *
    * A repeat with the same key saves nothing and returns the first order, even
    * if both arrive at the same moment: the database accepts each key once.
@@ -41,8 +48,23 @@ export class OrdersService {
     const requestHash = createHash('sha256')
       .update(JSON.stringify(order))
       .digest('hex');
-    const { rate, settings, itemsTotalEgp } = await this.quotes.priceItems(
-      order.items,
+    const [rate, { discountLimitPercent }] = await Promise.all([
+      this.exchangeRates.getCurrent(),
+      this.settings.getPricing(),
+    ]);
+    const suggestedItemsEgp = this.pricing.itemsTotal(
+      order.items.map((item) =>
+        this.pricing.lineTotal({
+          unitPriceEgp: this.pricing.itemPrice({
+            originalPriceAed: new Decimal(item.originalPriceAed),
+            discountedPriceAed: new Decimal(item.discountedPriceAed),
+            discountLimitPercent,
+            aedToEgp: rate.aedToEgp,
+          }).unitPriceEgp,
+          heavySurchargeEgp: new Decimal(0),
+          quantity: item.quantity,
+        }),
+      ),
     );
     const data = {
       idempotencyKey,
@@ -50,11 +72,9 @@ export class OrdersService {
       contactName: order.contactName,
       contactPhone: order.contactPhone,
       city: order.city,
-      address: order.deliveryMethod === 'pickup' ? null : order.address,
-      deliveryMethod: order.deliveryMethod,
       exchangeRateId: rate.id,
-      discountLimitPercent: settings.discountLimitPercent,
-      estimatedItemsEgp: itemsTotalEgp,
+      discountLimitPercent,
+      estimatedItemsEgp: suggestedItemsEgp,
       items: {
         create: order.items.map((item) => ({
           source: 'shein_link' as const,
@@ -62,7 +82,6 @@ export class OrdersService {
           size: item.size,
           color: item.color,
           quantity: item.quantity,
-          isHeavy: item.isHeavy,
           originalPriceAed: item.originalPriceAed,
           discountedPriceAed: item.discountedPriceAed,
         })),
@@ -80,7 +99,7 @@ export class OrdersService {
             ...data,
             orderNumber,
             emailAlerts: {
-              create: this.newOrderAlert(orderNumber, order, itemsTotalEgp),
+              create: this.newOrderAlert(orderNumber, order, suggestedItemsEgp),
             },
           },
           select: { id: true },
@@ -103,19 +122,14 @@ export class OrdersService {
   private newOrderAlert(
     orderNumber: string,
     { items }: CreateOrderDto,
-    itemsTotalEgp: Decimal | null,
+    suggestedItemsEgp: Decimal,
   ) {
     const pieces = items.reduce((total, item) => total + item.quantity, 0);
     const lines = [
       `${orderNumber} is waiting for its price.`,
       `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}.`,
-      itemsTotalEgp
-        ? `Estimate: ${formatMoney(itemsTotalEgp)} EGP, without delivery.`
-        : 'No estimate: every item is heavy.',
+      `Suggested price: ${formatMoney(suggestedItemsEgp)} EGP, without anything extra for heavy items.`,
     ];
-    if (itemsTotalEgp && items.some(({ isHeavy }) => isHeavy)) {
-      lines.push('Some items are heavy and not in the estimate.');
-    }
     return this.alerts.newAlert(`New order ${orderNumber}`, lines.join('\n'));
   }
 
@@ -136,6 +150,35 @@ export class OrdersService {
       );
     }
     return { orderNumber: first.orderNumber };
+  }
+
+  /**
+   * Saves whether the customer wants the order delivered or picks it up, which
+   * settles the fee. It can change until the order goes out.
+   */
+  async chooseDelivery(
+    orderNumber: string,
+    { phone, deliveryMethod, address }: ChooseDeliveryDto,
+  ): Promise<TrackedOrderDto> {
+    const { id } = await findCustomerOrder(this.prisma, orderNumber, phone);
+    const { alexandriaFeeEgp } = await this.settings.getPricing();
+    await this.prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, id);
+      if (order.status !== 'arrived') {
+        throw new ConflictException(
+          'Delivery or pickup can be chosen once the order has arrived, until it goes out.',
+        );
+      }
+      const choice =
+        deliveryMethod === 'pickup'
+          ? { deliveryMethod }
+          : { deliveryMethod, address };
+      await tx.order.update({
+        where: { id },
+        data: changeDelivery(order, choice, alexandriaFeeEgp, this.pricing),
+      });
+    });
+    return this.track({ orderNumber, phone });
   }
 
   /** What a customer may see of an order: never the name, address or rate. */
@@ -161,9 +204,19 @@ export class OrdersService {
         status: entry.toStatus,
         at: entry.createdAt,
       })),
-      estimatedItemsEgp: moneyOrNull(order.estimatedItemsEgp),
-      hasUnpricedItems: hasUnpricedItems(order.items),
       price: confirmedPrice(order),
+      deliveryMethod: order.deliveryMethod,
+      deliveryChoice:
+        order.status === 'arrived'
+          ? {
+              courierFeeEgp: moneyOrNull(
+                getCourierFee(
+                  order,
+                  (await this.settings.getPricing()).alexandriaFeeEgp,
+                ),
+              ),
+            }
+          : null,
       paidEgp: formatMoney(paidEgp),
       refundedEgp: formatMoney(refundedEgp),
       balanceEgp: moneyOrNull(balanceEgp),

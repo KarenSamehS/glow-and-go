@@ -82,20 +82,22 @@ export class AdminOrderSummaryDto {
   @ApiProperty({ enum: City, enumName: 'City' })
   city: City;
 
-  @ApiProperty({ enum: DeliveryMethod, enumName: 'DeliveryMethod' })
-  deliveryMethod: DeliveryMethod;
+  /** Null until the customer chooses, once the order has arrived. */
+  @ApiProperty({
+    enum: DeliveryMethod,
+    enumName: 'DeliveryMethod',
+    nullable: true,
+  })
+  deliveryMethod: DeliveryMethod | null;
 
   /** Null until the order is put in a batch. */
   batch: OrderBatchDto | null;
 
   /**
-   * The first estimate of the items, without delivery or heavy items. Null if
-   * every item is heavy.
+   * The suggested price of the items when the order arrived, without delivery
+   * or anything extra for heavy items. Customers never see it.
    */
   estimatedItemsEgp: string | null;
-
-  /** True while a heavy item waits for its price to be set by hand. */
-  hasUnpricedItems: boolean;
 
   /** Null until the price is confirmed. */
   price: ConfirmedPriceDto | null;
@@ -126,10 +128,16 @@ export class AdminOrderItemDto {
   color: string | null;
   quantity: number;
 
-  /** Marked by the customer. Its price is set by hand. */
+  /** Marked when confirming the price, which is then set by hand. */
   isHeavy: boolean;
   originalPriceAed: string;
   discountedPriceAed: string;
+
+  /**
+   * What one piece costs if it is not heavy. Null once the price can no longer
+   * change. Customers never see it.
+   */
+  suggestedUnitPriceEgp: string | null;
 
   /** This and the EGP prices are null until the price is confirmed. */
   chargedPriceAed: string | null;
@@ -196,8 +204,11 @@ export class OrderRefundDto {
 }
 
 export class AdminOrderDto extends AdminOrderSummaryDto {
-  /** Null for pickup. */
+  /** Null unless the customer chose delivery. */
   address: string | null;
+
+  /** The courier fee set for this order. Cairo needs one, by weight. */
+  courierFeeEgp: string | null;
 
   /** The rate this order is priced at, which may not be today's. */
   aedToEgp: string;

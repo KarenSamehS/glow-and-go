@@ -7,7 +7,6 @@ import { HealthController } from './health/health.controller';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { QuotesModule } from './quotes/quotes.module';
 
 @Module({
   imports: [
@@ -18,7 +17,6 @@ import { QuotesModule } from './quotes/quotes.module';
     PrismaModule,
     AuthModule,
     ExchangeRatesModule,
-    QuotesModule,
     OrdersModule,
     BatchesModule,
     PaymentsModule,

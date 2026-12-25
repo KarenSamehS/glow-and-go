@@ -69,12 +69,9 @@ describe('Email alerts (e2e)', () => {
         contactName: NAME,
         contactPhone: PHONE,
         city: 'alexandria',
-        deliveryMethod: 'courier',
-        address: 'Private Street',
         items: [
           {
             sheinUrl: 'https://ar.shein.com/dress-p-1.html',
-            isHeavy: false,
             originalPriceAed: '100',
             discountedPriceAed: '50',
             quantity: 2,

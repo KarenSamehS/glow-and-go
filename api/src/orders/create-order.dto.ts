@@ -1,22 +1,56 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsEnum,
+  IsInt,
   IsOptional,
-  ValidateIf,
+  Max,
+  Min,
+  registerDecorator,
   ValidateNested,
+  type ValidationArguments,
 } from 'class-validator';
+import { IsDecimalText } from '../common/is-decimal-text';
 import { IsShortText } from '../common/is-short-text';
+import { Decimal } from '../common/money';
 import { IsEgyptianMobile } from '../common/phone';
-import {
-  DeliveryDto,
-  MAX_ITEMS,
-  QuoteItemDto,
-} from '../quotes/create-quote.dto';
+import { City } from '../generated/prisma/enums';
 import { IsSheinLink } from './is-shein-link';
 
-export class CreateOrderItemDto extends QuoteItemDto {
+// Far above any real order. Together with the limit on the exchange rate, they
+// keep every total inside what the database can store.
+export const MAX_PRICE_AED = '9999.99';
+export const MAX_QUANTITY = 99;
+export const MAX_ITEMS = 50;
+
+/** A discounted price above the original one is a typing mistake. */
+export function IsNotAboveOriginalPrice(): PropertyDecorator {
+  return (target, property) =>
+    registerDecorator({
+      name: 'isNotAboveOriginalPrice',
+      target: target.constructor,
+      propertyName: property as string,
+      validator: {
+        validate(value: unknown, args?: ValidationArguments) {
+          const { originalPriceAed } = args?.object as {
+            originalPriceAed: string;
+          };
+          try {
+            return new Decimal(value as string).lte(originalPriceAed);
+          } catch {
+            return true; // Not numbers: IsDecimalText already refuses them.
+          }
+        },
+        defaultMessage: () =>
+          'discountedPriceAed must not be above originalPriceAed',
+      },
+    });
+}
+
+export class CreateOrderItemDto {
   /**
    * An https link on shein.com.
    * @example 'https://ar.shein.com/example-dress-p-12345.html'
@@ -33,9 +67,34 @@ export class CreateOrderItemDto extends QuoteItemDto {
   @IsOptional()
   @IsShortText({ max: 50 })
   color?: string;
+
+  /**
+   * SHEIN's price in AED for one piece, before any discount or coupon.
+   * @example '100'
+   */
+  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
+  originalPriceAed: string;
+
+  /**
+   * SHEIN's discounted price. The same as the original when there is no discount.
+   * @example '50'
+   */
+  @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
+  @IsNotAboveOriginalPrice()
+  discountedPriceAed: string;
+
+  /** @example 1 */
+  @IsInt()
+  @Min(1)
+  @Max(MAX_QUANTITY)
+  quantity: number;
 }
 
-export class CreateOrderDto extends DeliveryDto {
+export class CreateOrderDto {
+  @ApiProperty({ enum: City, enumName: 'City' })
+  @IsEnum(City)
+  city: City;
+
   /** @example 'Test Customer' */
   @IsShortText({ max: 100 })
   contactName: string;
@@ -46,14 +105,6 @@ export class CreateOrderDto extends DeliveryDto {
    */
   @IsEgyptianMobile()
   contactPhone: string;
-
-  /**
-   * Required for courier. For pickup it is not needed and never saved.
-   * @example '1 Example Street, Smouha'
-   */
-  @ValidateIf((order: CreateOrderDto) => order.deliveryMethod !== 'pickup')
-  @IsShortText({ max: 500 })
-  address?: string;
 
   @IsArray()
   @ArrayMinSize(1)

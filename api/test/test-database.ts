@@ -21,14 +21,15 @@ export async function createTestDatabase(
   name:
     | 'rules'
     | 'seed'
-    | 'pricing'
+    | 'exchange_rates'
     | 'orders'
     | 'auth'
     | 'admin_orders'
     | 'order_changes'
     | 'batches'
     | 'payments'
-    | 'alerts',
+    | 'alerts'
+    | 'settings',
 ) {
   const database = `glow_and_go_test_${name}`;
   const server = connect(new URL('/postgres', serverUrl).href);

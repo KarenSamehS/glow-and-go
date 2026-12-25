@@ -1,9 +1,18 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { minutes, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { ChooseDeliveryDto, OrderNumberDto } from './choose-delivery.dto';
 import { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
 import { ApiIdempotencyKey, IdempotencyKey } from './idempotency-key';
 import { OrdersService } from './orders.service';
@@ -39,5 +48,23 @@ export class OrdersController {
   })
   track(@Body() body: TrackOrderDto): Promise<TrackedOrderDto> {
     return this.orders.track(body);
+  }
+
+  /** Chooses delivery or pickup, once the order has arrived. */
+  @Post(':number/delivery')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: minutes(10) } })
+  @ApiNotFoundResponse({
+    description:
+      'The order number or the phone is wrong. It does not say which.',
+  })
+  @ApiConflictResponse({
+    description: 'The order has not arrived, is on its way, or has no fee yet.',
+  })
+  chooseDelivery(
+    @Param() { number }: OrderNumberDto,
+    @Body() body: ChooseDeliveryDto,
+  ): Promise<TrackedOrderDto> {
+    return this.orders.chooseDelivery(number, body);
   }
 }

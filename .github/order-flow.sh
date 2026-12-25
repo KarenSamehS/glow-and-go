@@ -12,8 +12,8 @@ admin="Authorization: Bearer $token"
 
 number=$(call "$api/orders" -H "$json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" -d '{
   "contactName": "Test Customer", "contactPhone": "01012345678",
-  "city": "alexandria", "deliveryMethod": "courier", "address": "1 Test Street",
-  "items": [{ "sheinUrl": "https://ar.shein.com/dress-p-1.html", "isHeavy": false,
+  "city": "alexandria",
+  "items": [{ "sheinUrl": "https://ar.shein.com/dress-p-1.html",
     "originalPriceAed": "100", "discountedPriceAed": "50", "quantity": 1 }]
 }' | jq -er .orderNumber)
 order=$(call "$api/admin/orders" -H "$admin" |
@@ -21,7 +21,7 @@ order=$(call "$api/admin/orders" -H "$admin" |
 
 item=$(call "$api/admin/orders/$order" -H "$admin" | jq -er '.items[0].id')
 call "$api/admin/orders/$order/confirm-price" -H "$admin" -H "$json" \
-  -d "{\"deliveryFeeEgp\":\"70\",\"items\":[{\"id\":$item,\"isHeavy\":false}]}" |
+  -d "{\"items\":[{\"id\":$item,\"isHeavy\":false}]}" |
   jq -e '.price.depositEgp == "396.00"'
 
 # The smallest PNG there is: one see-through dot.

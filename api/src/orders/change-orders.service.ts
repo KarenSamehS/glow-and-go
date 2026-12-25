@@ -12,13 +12,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { assignBatch } from './assign-batch';
 import type {
-  ChangeDeliveryDto,
   ChangeOrderDto,
   ChangeStatusDto,
   ConfirmItemPriceDto,
   ConfirmPriceDto,
   RemoveItemDto,
 } from './change-order.dto';
+import { changeDelivery } from './change-delivery';
 import { changeStatus } from './change-status';
 import { type LockedOrder, lockOrder } from './lock-order';
 import { markDepositPaid } from './mark-deposit-paid';
@@ -62,21 +62,13 @@ export class ChangeOrdersService {
 
   /** Corrects the contact details, the delivery or the batch. */
   async update(id: number, change: ChangeOrderDto): Promise<void> {
+    const { alexandriaFeeEgp } = await this.settings.getPricing();
     await this.prisma.$transaction(async (tx) => {
       const order = await lockOrder(tx, id);
-      const delivery = newDelivery(order, change);
-      const feeMayChange =
-        delivery.city !== order.city ||
-        delivery.deliveryMethod !== order.deliveryMethod;
-      if (feeMayChange && order.status !== 'requested') {
-        throw new ConflictException(
-          'The delivery fee depends on the city and delivery method. To change them, confirm the price again.',
-        );
-      }
       await tx.order.update({
         where: { id },
         data: {
-          ...delivery,
+          ...changeDelivery(order, change, alexandriaFeeEgp, this.pricing),
           contactName: change.contactName,
           contactPhone: change.contactPhone,
         },
@@ -167,21 +159,15 @@ export class ChangeOrdersService {
         });
       }
 
-      const delivery = newDelivery(order, body.delivery ?? {});
-      const deliveryFeeEgp = new Decimal(body.deliveryFeeEgp);
-      if (delivery.deliveryMethod === 'pickup' && !deliveryFeeEgp.isZero()) {
-        throw new BadRequestException('Pickup is free: the fee must be 0.');
-      }
       const itemsTotalEgp = this.pricing.itemsTotal(lineTotalsEgp);
       await tx.order.update({
         where: { id },
         data: {
-          ...delivery,
           exchangeRateId: rate.id,
           discountLimitPercent,
           itemsTotalEgp,
-          deliveryFeeEgp,
-          totalEgp: this.pricing.total(itemsTotalEgp, deliveryFeeEgp),
+          // The delivery fee joins the total later, when the customer chooses.
+          totalEgp: itemsTotalEgp,
           depositEgp: this.pricing.deposit(itemsTotalEgp, depositPercent),
           quotedAt: now,
           quoteExpiresAt: new Date(now.getTime() + quoteHours * HOUR),
@@ -276,7 +262,7 @@ export class ChangeOrdersService {
         data: { removedQuantity, removedReason: reason, lineTotalEgp },
       });
       // Before the price is confirmed there is no total to work out again.
-      if (order.deliveryFeeEgp === null) return;
+      if (order.itemsTotalEgp === null) return;
 
       const itemsTotalEgp = this.pricing.itemsTotal(
         order.items.map((other) =>
@@ -293,7 +279,10 @@ export class ChangeOrdersService {
         where: { id },
         data: {
           itemsTotalEgp,
-          totalEgp: this.pricing.total(itemsTotalEgp, order.deliveryFeeEgp),
+          totalEgp: this.pricing.total(
+            itemsTotalEgp,
+            order.deliveryFeeEgp ?? new Decimal(0),
+          ),
           depositEgp,
         },
       });
@@ -301,26 +290,6 @@ export class ChangeOrdersService {
       await markDepositPaid(tx, { ...order, depositEgp, paidEgp }, adminId);
     });
   }
-}
-
-/** The delivery after a change. Only a courier needs an address. */
-function newDelivery(
-  order: Pick<LockedOrder, 'city' | 'deliveryMethod' | 'address'>,
-  change: ChangeDeliveryDto,
-) {
-  const city = change.city ?? order.city;
-  const deliveryMethod = change.deliveryMethod ?? order.deliveryMethod;
-  if (deliveryMethod === 'pickup') {
-    if (change.address !== undefined) {
-      throw new BadRequestException('Pickup has no address.');
-    }
-    return { city, deliveryMethod, address: null };
-  }
-  const address = change.address ?? order.address;
-  if (address === null) {
-    throw new BadRequestException('A courier needs an address.');
-  }
-  return { city, deliveryMethod, address };
 }
 
 /** Pairs each item with its price. Every item must have exactly one. */

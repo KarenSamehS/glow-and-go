@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+
+/* The brand's colors and fonts. Change a shade here and every page follows. */
+@theme {
+  --color-cream: #fdf1dc;
+  --color-paper: #fffaf0;
+  --color-burgundy: #7a1e22;
+  --color-burgundy-dark: #5c1418;
+  --color-hotpink: #e8456f;
+  --color-softpink: #f6809a;
+  --color-blush: #fbd3d6;
+  --color-mustard: #f6b31c;
+  --color-butter: #fce3a6;
+  /* Lines, borders of fields, quiet text and errors. */
+  --color-line: #e6cdb4;
+  --color-edge: #b98078;
+  --color-quiet: #8a4a45;
+  --color-error: #a3123c;
+
+  --font-display: 'Shrikhand', Georgia, serif;
+  --font-sans: 'DM Sans Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-cream font-sans text-burgundy;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-hotpink);
+    outline-offset: 2px;
+  }
+}

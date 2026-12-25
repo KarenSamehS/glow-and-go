@@ -44,6 +44,8 @@ export const PRICED_BAG = {
   lineTotalEgp: '1090',
 };
 export const confirmedPrice = () => ({
+  deliveryMethod: 'courier' as const,
+  address: '1 Test Street',
   itemsTotalEgp: '2410',
   deliveryFeeEgp: '70',
   totalEgp: '2480',
@@ -66,8 +68,6 @@ export function orderMaker(prisma: PrismaClient, rateId: () => number) {
         contactName: 'Test Customer',
         contactPhone: '+201012345678',
         city: 'alexandria',
-        address: '1 Test Street',
-        deliveryMethod: 'courier',
         exchangeRateId: rateId(),
         discountLimitPercent: '20',
         estimatedItemsEgp: '1320',
@@ -81,7 +81,10 @@ export function orderMaker(prisma: PrismaClient, rateId: () => number) {
     /** A new request, before its price is confirmed. */
     requested: (data: Partial<Prisma.OrderUncheckedCreateInput> = {}) =>
       make(data, [DRESS, BAG]),
-    /** An order whose price is confirmed: 2,480 EGP with a 723 EGP deposit. */
+    /**
+     * An order whose price is confirmed, with delivery already chosen so the
+     * total is final: 2,480 EGP with a 723 EGP deposit.
+     */
     priced: (data: Partial<Prisma.OrderUncheckedCreateInput> = {}) =>
       make({ status: 'quoted', ...confirmedPrice(), ...data }, [
         PRICED_DRESS,

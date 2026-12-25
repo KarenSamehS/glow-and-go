@@ -12,6 +12,8 @@ const OTHER_PHONE = '+201112345678';
 /** The dress and the bag from the approved design, once confirmed. */
 const PRICED = {
   itemsTotalEgp: '2410',
+  deliveryMethod: 'courier' as const,
+  address: '1 Test Street',
   deliveryFeeEgp: '70',
   totalEgp: '2480',
   depositEgp: '723',
@@ -85,8 +87,6 @@ describe('Admin orders (e2e)', () => {
         contactName: 'Test Customer',
         contactPhone: PHONE,
         city: 'alexandria',
-        address: '1 Test Street',
-        deliveryMethod: 'courier',
         exchangeRateId: rateId,
         discountLimitPercent: '20',
         estimatedItemsEgp: '3300',
@@ -133,10 +133,9 @@ describe('Admin orders (e2e)', () => {
           contactName: 'Test Customer',
           contactPhone: PHONE,
           city: 'alexandria',
-          deliveryMethod: 'courier',
+          deliveryMethod: null,
           batch: null,
           estimatedItemsEgp: '3300.00',
-          hasUnpricedItems: false,
           price: null,
           paidEgp: '0.00',
           refundedEgp: '0.00',
@@ -333,7 +332,6 @@ describe('Admin orders (e2e)', () => {
         discountLimitPercent: '20',
         deliveredAt: null,
         balanceEgp: '2480.00',
-        hasUnpricedItems: true,
         items: [
           {
             sheinUrl: 'https://ar.shein.com/dress-p-1.html',
@@ -341,6 +339,7 @@ describe('Admin orders (e2e)', () => {
             color: 'Pink',
             quantity: 1,
             isHeavy: false,
+            suggestedUnitPriceEgp: '1320.00',
             originalPriceAed: '100.00',
             discountedPriceAed: '50.00',
             chargedPriceAed: '80.00',
@@ -353,6 +352,7 @@ describe('Admin orders (e2e)', () => {
           {
             size: null,
             isHeavy: true,
+            suggestedUnitPriceEgp: '990.00',
             chargedPriceAed: null,
             unitPriceEgp: null,
           },

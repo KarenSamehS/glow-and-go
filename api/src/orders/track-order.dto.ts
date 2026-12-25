@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
-import { OrderStatus, PaymentType } from '../generated/prisma/enums';
+import {
+  DeliveryMethod,
+  OrderStatus,
+  PaymentType,
+} from '../generated/prisma/enums';
 
 export class TrackOrderDto {
   /** @example 'GG-7K4M2Q' */
@@ -23,7 +27,9 @@ export class TimelineEntryDto {
 
 export class ConfirmedPriceDto {
   itemsTotalEgp: string;
-  deliveryFeeEgp: string;
+  /** Null until delivery or pickup is chosen. "0.00" for pickup. */
+  deliveryFeeEgp: string | null;
+  /** The items, and the delivery fee once there is one. */
   totalEgp: string;
   depositEgp: string;
   /** When the price stops being valid if no deposit is sent. */
@@ -45,6 +51,11 @@ export class RejectedPaymentDto {
   note: string | null;
 }
 
+export class DeliveryChoiceDto {
+  /** What delivery costs. Null until it is set, so only pickup can be chosen. */
+  courierFeeEgp: string | null;
+}
+
 export class TrackedOrderDto {
   orderNumber: string;
 
@@ -57,17 +68,19 @@ export class TrackedOrderDto {
   /** Every status the order has had, oldest first. */
   timeline: TimelineEntryDto[];
 
-  /**
-   * The first estimate of the items, without delivery or heavy items. Null if
-   * every item is heavy.
-   */
-  estimatedItemsEgp: string | null;
-
-  /** True while a heavy item waits for its price to be set by hand. */
-  hasUnpricedItems: boolean;
-
-  /** Null until the price is confirmed. */
+  /** Null until the price is confirmed. There is no estimate before that. */
   price: ConfirmedPriceDto | null;
+
+  /** Null until the customer chooses. */
+  @ApiProperty({
+    enum: DeliveryMethod,
+    enumName: 'DeliveryMethod',
+    nullable: true,
+  })
+  deliveryMethod: DeliveryMethod | null;
+
+  /** Not null while the customer can choose, or change, delivery or pickup. */
+  deliveryChoice: DeliveryChoiceDto | null;
 
   /** Confirmed payments only. */
   paidEgp: string;

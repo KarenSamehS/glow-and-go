@@ -4,7 +4,7 @@ import { whyCannotMove } from './status-moves';
 
 const order = {
   status: OrderStatus.requested as OrderStatus,
-  deliveryMethod: 'courier' as 'courier' | 'pickup',
+  deliveryMethod: 'courier' as 'courier' | 'pickup' | null,
   batchId: 1 as number | null,
   balanceEgp: new Decimal('1757') as Decimal | null,
   paymentInReview: false,
@@ -67,6 +67,15 @@ describe('whyCannotMove', () => {
     expect(why(pickup, 'ready_for_pickup')).toBeNull();
     expect(why(pickup, 'out_for_delivery')).toMatch(/pickup/);
   });
+
+  it.each(['out_for_delivery', 'ready_for_pickup'] as const)(
+    'waits for the customer to choose before %s',
+    (to) => {
+      expect(why({ status: 'arrived', deliveryMethod: null }, to)).toMatch(
+        /not chosen/,
+      );
+    },
+  );
 
   it.each(['out_for_delivery', 'ready_for_pickup'] as const)(
     'needs the whole balance before %s becomes delivered',

@@ -76,7 +76,7 @@ export class PaymentsService {
     // Checked first without the lock, so a refused payment uploads nothing.
     const repeated = this.checkSubmission(order, payment);
     if (repeated) return repeated;
-    await this.refuseUsedReference(payment.instapayReference);
+    await this.refuseUsedReference(order.id, payment.instapayReference);
 
     const screenshotId = await this.saveScreenshot(file, type);
     let isSaved = false;
@@ -365,9 +365,18 @@ export class PaymentsService {
   }
 
   /** The database has the last word, but this saves an upload. */
-  private async refuseUsedReference(instapayReference: string): Promise<void> {
+  private async refuseUsedReference(
+    orderId: number,
+    instapayReference: string,
+  ): Promise<void> {
     const used = await this.prisma.payment.findFirst({
-      where: { instapayReference, status: { not: 'rejected' } },
+      where: {
+        instapayReference,
+        status: { not: 'rejected' },
+        // The same payment may have been saved since the order was read. The
+        // check under the lock then answers with it.
+        NOT: { orderId, status: 'pending' },
+      },
       select: { id: true },
     });
     if (used) throw new ConflictException(REFERENCE_TAKEN);

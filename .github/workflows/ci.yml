@@ -70,6 +70,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   # Starts everything the way the README says to, then checks each part answers.
