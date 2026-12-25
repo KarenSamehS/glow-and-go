@@ -19,6 +19,7 @@ const DRESS = {
   sheinUrl: 'https://ar.shein.com/dress-p-1.html',
   size: 'M',
   color: 'Pink',
+  isHeavy: false,
   originalPriceAed: '100',
   discountedPriceAed: '50',
   quantity: 1,
@@ -27,6 +28,7 @@ const BAG = {
   sheinUrl: 'https://onelink.shein.com/51/bag',
   originalPriceAed: '60',
   discountedPriceAed: '60',
+  isHeavy: true,
   quantity: 2,
 };
 const ORDER = {
@@ -142,7 +144,8 @@ describe('Placing and tracking orders (e2e)', () => {
         quoteExpiresAt: null,
       });
       expect(saved.discountLimitPercent.toString()).toBe('20');
-      expect(saved.estimatedItemsEgp.toString()).toBe('3300');
+      // The dress only: the bag is heavy.
+      expect(saved.estimatedItemsEgp?.toString()).toBe('1320');
       expect(saved.items).toMatchObject([
         { ...DRESS, source: 'shein_link', ...aed('100', '50') },
         { ...BAG, size: null, color: null, ...aed('60', '60') },
@@ -159,7 +162,7 @@ describe('Placing and tracking orders (e2e)', () => {
     it('saves the same price that the estimate shows', async () => {
       const prices = { originalPriceAed: '10.33', discountedPriceAed: '5' };
       const { body } = (await post('/quotes', {
-        items: [{ ...prices, quantity: 3 }],
+        items: [{ ...prices, isHeavy: false, quantity: 3 }],
         city: 'cairo',
         deliveryMethod: 'pickup',
       }).expect(200)) as { body: { itemsTotalEgp: string } };
@@ -171,6 +174,16 @@ describe('Placing and tracking orders (e2e)', () => {
         estimatedItemsEgp: body.itemsTotalEgp,
       });
     });
+
+    it('saves no estimate when every item is heavy', async () => {
+      const orderNumber = await placeOrder({ ...ORDER, items: [BAG] });
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        estimatedItemsEgp: null,
+        hasUnpricedItems: true,
+        paymentDue: null,
+      });
+    });
+
     it('does not save an address for pickup', async () => {
       const orderNumber = await placeOrder({
         ...ORDER,
@@ -244,6 +257,7 @@ describe('Placing and tracking orders (e2e)', () => {
       ['no link', withItem({ sheinUrl: undefined })],
       ['a link to another site', withItem({ sheinUrl: 'https://example.com' })],
       ['a long size', withItem({ size: 'a'.repeat(51) })],
+      ['no answer to whether it is heavy', withItem({ isHeavy: undefined })],
       ['no pieces', withItem({ quantity: 0 })],
       ['a price sent as a number', withItem({ originalPriceAed: 100 })],
       ['a discounted price too high', withItem({ discountedPriceAed: '101' })],
@@ -312,7 +326,8 @@ describe('Placing and tracking orders (e2e)', () => {
         status: 'requested',
         quoteExpired: false,
         timeline: [{ status: 'requested', at: expect.any(String) as string }],
-        estimatedItemsEgp: '3300.00',
+        estimatedItemsEgp: '1320.00',
+        hasUnpricedItems: true,
         price: null,
         paidEgp: '0.00',
         refundedEgp: '0.00',
@@ -347,6 +362,17 @@ describe('Placing and tracking orders (e2e)', () => {
         },
       });
       expect(JSON.stringify(tracked)).not.toContain('Private note');
+    });
+
+    it('counts a heavy item as priced once Karen sets its price', async () => {
+      const { id, orderNumber } = await quotedOrder();
+      await prisma.orderItem.updateMany({
+        where: { orderId: id, isHeavy: true },
+        data: { unitPriceEgp: '1090', lineTotalEgp: '2180' },
+      });
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        hasUnpricedItems: false,
+      });
     });
 
     it('works before there is an InstaPay address', async () => {

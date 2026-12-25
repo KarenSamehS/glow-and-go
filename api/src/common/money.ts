@@ -8,3 +8,7 @@ export type Decimal = Prisma.Decimal;
 export function formatMoney(amount: Decimal): string {
   return amount.toFixed(2);
 }
+
+export function moneyOrNull(amount: Decimal | null): string | null {
+  return amount && formatMoney(amount);
+}

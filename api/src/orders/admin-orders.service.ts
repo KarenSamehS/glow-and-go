@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { type Decimal, formatMoney } from '../common/money';
+import { formatMoney, moneyOrNull } from '../common/money';
 import type { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,6 +10,7 @@ import type {
   ListOrdersDto,
 } from './admin-orders.dto';
 import { confirmedPrice } from './confirmed-price';
+import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
 
 const PAGE_SIZE = 20;
@@ -19,6 +20,7 @@ const SUMMARY_INCLUDE = {
   batch: { select: { id: true, name: true } },
   payments: { select: { status: true, confirmedEgp: true } },
   refunds: { select: { amountEgp: true } },
+  items: { select: { isHeavy: true, unitPriceEgp: true } },
 } satisfies Prisma.OrderInclude;
 
 type OrderForSummary = Prisma.OrderGetPayload<{
@@ -98,6 +100,7 @@ export class AdminOrdersService {
         size: item.size,
         color: item.color,
         quantity: item.quantity,
+        isHeavy: item.isHeavy,
         originalPriceAed: formatMoney(item.originalPriceAed),
         discountedPriceAed: formatMoney(item.discountedPriceAed),
         chargedPriceAed: moneyOrNull(item.chargedPriceAed),
@@ -130,7 +133,8 @@ export class AdminOrdersService {
       city: order.city,
       deliveryMethod: order.deliveryMethod,
       batch: order.batch,
-      estimatedItemsEgp: formatMoney(order.estimatedItemsEgp),
+      estimatedItemsEgp: moneyOrNull(order.estimatedItemsEgp),
+      hasUnpricedItems: hasUnpricedItems(order.items),
       price: confirmedPrice(order),
       paidEgp: formatMoney(amounts.paidEgp),
       refundedEgp: formatMoney(amounts.refundedEgp),
@@ -138,8 +142,4 @@ export class AdminOrdersService {
       createdAt: order.createdAt,
     };
   }
-}
-
-function moneyOrNull(amount: Decimal | null): string | null {
-  return amount && formatMoney(amount);
 }

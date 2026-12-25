@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { formatMoney } from '../common/money';
+import { formatMoney, moneyOrNull } from '../common/money';
 import { normalisePhone } from '../common/phone';
 import { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
@@ -8,6 +8,7 @@ import { QuotesService } from '../quotes/quotes.service';
 import { SettingsService } from '../settings/settings.service';
 import type { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
 import { confirmedPrice } from './confirmed-price';
+import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
 import { newOrderNumber } from './order-number';
 import { getPaymentDue } from './payment-due';
@@ -45,6 +46,7 @@ export class OrdersService {
           size: item.size,
           color: item.color,
           quantity: item.quantity,
+          isHeavy: item.isHeavy,
           originalPriceAed: item.originalPriceAed,
           discountedPriceAed: item.discountedPriceAed,
         })),
@@ -84,6 +86,7 @@ export class OrdersService {
         ? await this.prisma.order.findFirst({
             where: { orderNumber: number, contactPhone },
             include: {
+              items: { select: { isHeavy: true, unitPriceEgp: true } },
               payments: true,
               refunds: true,
               statusHistory: { orderBy: { id: 'asc' } },
@@ -115,11 +118,12 @@ export class OrdersService {
         status: entry.toStatus,
         at: entry.createdAt,
       })),
-      estimatedItemsEgp: formatMoney(order.estimatedItemsEgp),
+      estimatedItemsEgp: moneyOrNull(order.estimatedItemsEgp),
+      hasUnpricedItems: hasUnpricedItems(order.items),
       price: confirmedPrice(order),
       paidEgp: formatMoney(paidEgp),
       refundedEgp: formatMoney(refundedEgp),
-      balanceEgp: balanceEgp && formatMoney(balanceEgp),
+      balanceEgp: moneyOrNull(balanceEgp),
       paymentInReview,
       paymentDue: due && {
         type: due.type,

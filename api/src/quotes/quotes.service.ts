@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Decimal, formatMoney } from '../common/money';
+import { Decimal, formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { PricingService } from '../pricing/pricing.service';
 import {
@@ -31,8 +31,8 @@ export class QuotesService {
    * Works out the first price of some items, for an estimate or a new order, so
    * the price a customer sees is the price that is saved.
    *
-   * It leaves out heavy surcharges, because Karen adds those by hand when
-   * confirming the price.
+   * Heavy items get no price here, because Karen sets it by hand. The total is
+   * for the other items, or null if there are none.
    */
   async priceItems(quoteItems: QuoteItemDto[]) {
     const [rate, settings] = await Promise.all([
@@ -41,6 +41,7 @@ export class QuotesService {
     ]);
 
     const items = quoteItems.map((item) => {
+      if (item.isHeavy) return { unitPriceEgp: null, lineTotalEgp: null };
       const { unitPriceEgp } = this.pricing.itemPrice({
         originalPriceAed: new Decimal(item.originalPriceAed),
         discountedPriceAed: new Decimal(item.discountedPriceAed),
@@ -54,9 +55,11 @@ export class QuotesService {
       });
       return { unitPriceEgp, lineTotalEgp };
     });
-    const itemsTotalEgp = this.pricing.itemsTotal(
-      items.map((item) => item.lineTotalEgp),
-    );
+    const lineTotalsEgp = items
+      .map((item) => item.lineTotalEgp)
+      .filter((lineTotalEgp) => lineTotalEgp !== null);
+    const itemsTotalEgp =
+      lineTotalsEgp.length > 0 ? this.pricing.itemsTotal(lineTotalsEgp) : null;
     return { rate, settings, items, itemsTotalEgp };
   }
 
@@ -68,20 +71,26 @@ export class QuotesService {
     const { settings, items, itemsTotalEgp } = await this.priceItems(
       quote.items,
     );
+    const hasUnpricedItems = quote.items.some((item) => item.isHeavy);
 
     return {
       items: items.map((item) => ({
-        unitPriceEgp: formatMoney(item.unitPriceEgp),
-        lineTotalEgp: formatMoney(item.lineTotalEgp),
+        unitPriceEgp: moneyOrNull(item.unitPriceEgp),
+        lineTotalEgp: moneyOrNull(item.lineTotalEgp),
       })),
-      itemsTotalEgp: formatMoney(itemsTotalEgp),
-      depositEgp: formatMoney(
-        this.pricing.deposit(itemsTotalEgp, settings.depositPercent),
+      hasUnpricedItems,
+      itemsTotalEgp: moneyOrNull(itemsTotalEgp),
+      depositEgp: moneyOrNull(
+        itemsTotalEgp && !hasUnpricedItems
+          ? this.pricing.deposit(itemsTotalEgp, settings.depositPercent)
+          : null,
       ),
       deliveryOptions: deliveryOptions(quote, settings).map((option) => ({
         maxWeightKg: option.maxWeightKg,
         feeEgp: formatMoney(option.feeEgp),
-        totalEgp: formatMoney(this.pricing.total(itemsTotalEgp, option.feeEgp)),
+        totalEgp: moneyOrNull(
+          itemsTotalEgp && this.pricing.total(itemsTotalEgp, option.feeEgp),
+        ),
       })),
     };
   }

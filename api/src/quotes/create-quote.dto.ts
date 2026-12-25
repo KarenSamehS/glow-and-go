@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   Max,
@@ -59,6 +60,14 @@ export class QuoteItemDto {
   @IsDecimalText({ decimals: 2, max: MAX_PRICE_AED })
   @IsNotAboveOriginalPrice()
   discountedPriceAed: string;
+
+  /**
+   * True for bags, shoes, coats, boots and other heavy items. They get no
+   * estimate: Glow & Go sets their price by hand.
+   * @example false
+   */
+  @IsBoolean()
+  isHeavy: boolean;
 
   /** @example 1 */
   @IsInt()

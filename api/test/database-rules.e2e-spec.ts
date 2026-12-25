@@ -200,7 +200,7 @@ describe('Database rules (e2e)', () => {
       const saved = await prisma.order.findUniqueOrThrow({
         where: { id: order.id },
       });
-      expect(saved.estimatedItemsEgp.toString()).toBe('1234567890.19');
+      expect(saved.estimatedItemsEgp?.toString()).toBe('1234567890.19');
     });
   });
 
