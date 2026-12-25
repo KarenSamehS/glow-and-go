@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** weeks 1 to 8 of 10 are done. On the site, customers can place an order, track it, pay and choose delivery or pickup. The owner runs everything else from the dashboard. Next is putting it online.
+**Status:** weeks 1 to 8 of 10 are done. On the site, customers can place an order, track it, pay and choose delivery or pickup. The owner runs everything else from the dashboard. Week 9 is putting it online: the code is ready, and [the accounts](#the-live-site) come next.
 
 ## What is in here
 
@@ -23,7 +23,9 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `web/src/admin/`           | The owner's dashboard                                  |
 | `web/src/index.css`        | The brand colors and fonts, for Tailwind               |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
-| `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
+| `Dockerfile`               | Builds the live site: the API and the site in one      |
+| `render.yaml`              | Tells Render, the host, how to run it                  |
+| `.github/workflows/ci.yml` | The checks GitHub runs, and the deploy from `main`     |
 
 `api/` and `web/` are separate projects, each with its own `package.json`.
 
@@ -87,7 +89,7 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
 
-One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
+One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site sets `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
 
 ### The tracking page
 
@@ -254,16 +256,72 @@ Why not Redis with a queue library: it would be one more service to run and pay 
 
 The InstaPay address is **not** set. It has to be added with `PUT /admin/settings` before customers can pay.
 
-The seed only adds what is missing. It never changes a password, a rate or a setting that is already there. For the live site, run it with your own `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`, never the ones above.
+The seed only adds what is missing. It never changes a rate or a setting that is already there, and changes the password only [when asked to](#a-forgotten-password). The live site does this at every start, with its own `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
 | File or folder              | What it is                                                   |
 | --------------------------- | ------------------------------------------------------------ |
 | `api/prisma/schema.prisma`  | The tables, as Prisma sees them                              |
 | `api/prisma/migrations/`    | The SQL that builds them, including limits Prisma can't show |
-| `api/prisma/seed.ts`        | The starting data                                            |
+| `api/src/starting-data.ts`  | The starting data                                            |
 | `api/src/generated/prisma/` | Code Prisma writes for you. Not in Git; don't edit it        |
 
 To change a table, copy `api/.env.example` to `api/.env` once. Then edit `schema.prisma` and, in `api/`, run `npm run db:migrate` and `npx prisma generate`. Commit the new migration with the schema. Never edit a migration that is already on `main`.
+
+## The live site
+
+Three free accounts, plus one for emails. Each limit was read on the provider's own page on 25 December 2026.
+
+| Part                | Where                                            | Free limits                                                                             |
+| ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| API and site        | [Render](https://render.com/docs/free)           | Sleeps after 15 quiet minutes. 750 hours, 5 GB of traffic and 500 build minutes a month |
+| Database            | [Neon](https://neon.com/docs/introduction/plans) | 1 GB, 100 compute hours a month, and going back up to 6 hours                           |
+| Screenshots         | [Cloudinary](https://cloudinary.com/pricing)     | 25 credits a month. One credit is 1 GB kept, or 1 GB shown                              |
+| Emails to the owner | [Resend](https://resend.com/pricing)             | 100 a day, 3,000 a month                                                                |
+
+**The first visitor after a quiet spell waits about a minute** on Render's free server. An always-on one costs $7 a month: change `plan` in `render.yaml`. Render itself says not to use free servers for real business.
+
+### How an update goes live
+
+1. A pull request is merged into `main`, and GitHub runs every check.
+2. If all of them pass, the `deploy` job calls Render's deploy hook.
+3. Render builds the `Dockerfile` and starts it. `api/src/live.ts` applies new migrations, adds missing starting data, then starts the server.
+4. Render switches to the new version once `/api/v1/health` answers. If a step fails, the old version keeps running.
+
+So a migration must also work with the version before it, which is still running while the migration is applied.
+
+### Setting it up
+
+1. **Neon:** make a project with PostgreSQL 18 in AWS Europe Central 1 (Frankfurt). In **Connect**, turn **Connection pooling** off and copy the connection string. Migrations need a direct connection.
+2. **Cloudinary:** copy the API environment variable, without `CLOUDINARY_URL=` in front and with the real key and secret in it.
+3. **Resend:** make an API key that can only send. Without a domain of your own, emails can only go to the address you signed up with.
+4. **Render:** choose **New**, **Blueprint** and this repository. It reads `render.yaml` and asks for the values below.
+5. **GitHub:** copy the deploy hook from the service's settings in Render into a repository secret named `RENDER_DEPLOY_HOOK_URL`.
+
+| Value            | What to put                                        |
+| ---------------- | -------------------------------------------------- |
+| `DATABASE_URL`   | Neon's connection string                           |
+| `CLOUDINARY_URL` | `cloudinary://key:secret@cloud-name`               |
+| `RESEND_API_KEY` | Resend's key                                       |
+| `ALERT_EMAIL_TO` | The address you signed up to Resend with           |
+| `ADMIN_EMAIL`    | The email you will log in to the dashboard with    |
+| `ADMIN_PASSWORD` | A new password for it, with at least 12 characters |
+
+Render makes `JWT_SECRET` by itself. `ADMIN_PASSWORD` is only used to create the account, so changing it later does nothing.
+
+### A forgotten password
+
+Only someone who can log in to Render can do this. There is no "forgot password" link on the site for a stranger to try.
+
+1. In Render, open the service, then **Environment**.
+2. Add `NEW_ADMIN_PASSWORD` with a new password of at least 12 characters, and save. Render starts the site again.
+3. Log in with the new password. Every device that was logged in is logged out.
+4. Delete `NEW_ADMIN_PASSWORD`. Until then it changes nothing more, but a password should not be left lying around.
+
+If the password is refused, the update fails, the old version keeps running and Render's log says why. The email is `ADMIN_EMAIL`, on the same page.
+
+### Not checked yet
+
+These need the real accounts: the number for `TRUSTED_PROXIES`, Cloudinary's expiring links on the free plan, and Resend.
 
 ## Check your code
 
@@ -280,6 +338,6 @@ This needs [Node.js 24](https://nodejs.org). Run `npm ci` once in `api/` and onc
 
 `npm run test:e2e` needs PostgreSQL running: `docker compose up -d postgres`. It makes its own databases, named `glow_and_go_test_…`, and leaves yours alone.
 
-GitHub runs the same checks on every pull request, and also starts the whole app with Docker Compose.
+GitHub runs the same checks on every pull request. It also starts the whole app with Docker Compose, and builds the live site's image and takes one order through it.
 
 If you add a package with `npm install`, restart that part so its container installs it too: `docker compose restart api` or `docker compose restart web`.

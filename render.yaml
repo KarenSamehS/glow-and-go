@@ -1,0 +1,33 @@
+# What Render runs. In Render, choose New > Blueprint and this repository.
+# It asks once for each value marked "sync: false". Secrets never go in Git.
+# All the fields: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: glow-and-go
+    runtime: docker
+    # Free sleeps after 15 quiet minutes. See "The live site" in README.md.
+    plan: free
+    # The closest to Egypt. It cannot be changed later. Neon is there too.
+    region: frankfurt
+    healthCheckPath: /api/v1/health
+    # GitHub Actions asks for each update, after every check passes.
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ALERT_EMAIL_TO
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Someone measured 3 on Render's forum, but Render does not document it.
+      # Check it on the live site before the first real order.
+      - key: TRUSTED_PROXIES
+        value: '3'

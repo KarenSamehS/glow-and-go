@@ -1,0 +1,13 @@
+# Only what the live image needs. Secrets and local files never go in it.
+*
+!api
+!web
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/.env
+**/.env.*
+api/src/generated
+api/.screenshots
+api/test
