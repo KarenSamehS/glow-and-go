@@ -1,31 +1,19 @@
-import { useEffect, useState } from 'react';
+import { Route, Routes } from 'react-router';
+import { HomePage } from './home/HomePage.tsx';
+import { NotFoundPage } from './home/NotFoundPage.tsx';
+import { SiteLayout } from './layout/SiteLayout.tsx';
+import { OrderPage } from './order/OrderPage.tsx';
+import { PlacedPage } from './order/PlacedPage.tsx';
 
-const messages = {
-  checking: 'Checking the API...',
-  connected: 'The API is connected.',
-  unreachable: 'The API cannot be reached.',
-};
-
-/** Placeholder page that shows the site and the API are talking. */
 export function App() {
-  const [api, setApi] = useState<keyof typeof messages>('checking');
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch('/api/v1/health', { signal: controller.signal })
-      .then((response) => setApi(response.ok ? 'connected' : 'unreachable'))
-      .catch(() => {
-        if (!controller.signal.aborted) setApi('unreachable');
-      });
-
-    return () => controller.abort();
-  }, []);
-
   return (
-    <main>
-      <h1>Glow &amp; Go</h1>
-      <p role="status">{messages[api]}</p>
-    </main>
+    <Routes>
+      <Route element={<SiteLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="order" element={<OrderPage />} />
+        <Route path="order/placed" element={<PlacedPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }

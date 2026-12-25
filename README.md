@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** week 6 of 10 done. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next is the order form. The site is still a placeholder page that checks the API is running.
+**Status:** week 7 of 10 done. Customers can open the site and place an order. Through the API, customers can also track the order, pay and choose delivery, and the owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. Next are the pages for tracking and paying, and the owner's dashboard.
 
 ## What is in here
 
@@ -16,7 +16,10 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/src/payments/`        | InstaPay payments, screenshots and refunds             |
 | `api/src/alerts/`          | Emails to the owner, sent in the background            |
 | `api/src/auth/`            | The admin login                                        |
+| `api/src/settings/`        | The settings the owner can change                      |
 | `web/`                     | The site: React, Vite and TypeScript                   |
+| `web/src/order/`           | The order form                                         |
+| `web/src/index.css`        | The brand colors and fonts, for Tailwind               |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
 
@@ -39,7 +42,7 @@ The first start takes longer, because it downloads the images and packages.
 | <http://localhost:3000/api/docs>      | Every API endpoint, to read and try (Swagger) |
 | <http://localhost:8080>               | Adminer, for looking at the database          |
 
-The site should say "The API is connected." It may say "cannot be reached" while the API is still starting; refresh after a few seconds.
+To place a test order, choose **Place order** on the site. If the API is still starting, the form says that the order may not have reached us; wait a few seconds and send it again.
 
 To log in to Adminer, choose **PostgreSQL** as the system, then use server `postgres`, username `glow`, password `glow_local_only` and database `glow_and_go`. These values work only on your computer. The live site will use its own secrets, which never go in Git.
 
@@ -55,25 +58,15 @@ Changes to files in `api/src` and `web/src` reload by themselves. If they don't 
 
 `PricingService` in `api/src/pricing/` does every price calculation, following the approved design. Money is always an exact decimal, never a floating-point number. In requests and answers it is text, such as `"1320.00"`.
 
-To get an estimate while the app is running:
+**Customers see no price until the owner confirms it.** They type SHEIN's prices in AED, and the site says that the price will be confirmed. The owner sees a suggested EGP price for each item and can change it. Nothing the customer can open shows that suggestion.
 
-```sh
-curl http://localhost:3000/api/v1/quotes -H 'Content-Type: application/json' -d '{
-  "items": [{ "originalPriceAed": "100", "discountedPriceAed": "50", "isHeavy": false, "quantity": 1 }],
-  "city": "cairo",
-  "deliveryMethod": "courier"
-}'
-```
+**Heavy items** (bags, shoes, coats, boots) are marked by the owner only, who types their price by hand. Customers are never asked whether an item is heavy.
 
-Nothing is saved. For Cairo it shows both delivery fees, because the weight is judged when the price is confirmed.
-
-**Heavy items** (bags, shoes, coats, boots) get no estimate, because the owner sets their price by hand. The customer marks them with `isHeavy`. The answer then says `"hasUnpricedItems": true`, the totals cover the other items only, and there is no deposit yet. If every item is heavy, the totals are `null`, never zero.
-
-| Limit on an estimate | Value        |
-| -------------------- | ------------ |
-| Price of one piece   | 9,999.99 AED |
-| Pieces of one item   | 99           |
-| Different items      | 50           |
+| Limit on an order  | Value        |
+| ------------------ | ------------ |
+| Price of one piece | 9,999.99 AED |
+| Pieces of one item | 99           |
+| Different items    | 50           |
 
 The exchange rate is read and set at `/api/v1/admin/exchange-rates`, after [logging in](#admin-login). A new rate must be above 0 and no more than 100, to catch typing 165 for 16.5. Rates are only added, never edited, so an order keeps the rate it was priced at.
 
@@ -81,12 +74,13 @@ The exchange rate is read and set at `/api/v1/admin/exchange-rates`, after [logg
 
 To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, then **Try it out** and **Execute**. The example is filled in. Put the order number you get, and the same phone, into `POST /api/v1/orders/track`.
 
-- **Sending twice** makes one order. Each order needs an `Idempotency-Key` header, a random UUID that the page makes when the form opens and sends again if it repeats the request. The same key returns the first order; the same key with different contents is refused with `422`. To place a second order in Swagger, change the key.
+- **Sending twice** makes one order. Each order needs an `Idempotency-Key` header, a random UUID that the page makes when the form opens and sends again if it repeats the request. The page keeps the key and what was typed until the order is placed or the tab is closed, so a reload loses nothing. The same key returns the first order; the same key with different contents is refused with `422`. To place a second order in Swagger, change the key.
 - **Order numbers** are random, such as `GG-7K4M2Q`, without characters that look alike.
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
 - **Links** must be https links on `shein.com` or its subdomains. **This list still needs checking against real links shared from the SHEIN app.** To change it, edit `api/src/orders/is-shein-link.ts`.
-- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address or exchange rate.
+- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price.
 - **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
+- **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
 
 One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
@@ -119,10 +113,11 @@ The live site needs its own `JWT_SECRET`, long and random. The API does not star
 
 These steps are for the owner, so they need the [admin login](#admin-login).
 
-1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item and the delivery fee. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices, the discount limit and the delivery can be corrected in the same request. The customer then has 24 hours to pay the deposit.
+1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit.
 2. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
 3. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
-4. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
+4. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
+5. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
 
 | Move                                                | What it needs                                            |
 | --------------------------------------------------- | -------------------------------------------------------- |
@@ -130,7 +125,7 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 | Quoted to deposit paid                              | Made by confirming payments that reach the deposit       |
 | Deposit paid to ordered                             | The order is in a batch                                  |
 | Ordered to arrived                                  | Nothing more                                             |
-| Arrived to out for delivery, or to ready for pickup | The delivery method matches                              |
+| Arrived to out for delivery, or to ready for pickup | The customer has chosen it                               |
 | Either one to delivered                             | The whole balance is confirmed                           |
 | Requested or quoted to cancelled                    | No confirmed payment, and none waiting                   |
 | Quoted, deposit paid or ordered to cancelled        | Every item is out of stock. Money paid is then owed back |
@@ -140,6 +135,10 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 **The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
 
 Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.
+
+### Settings
+
+`GET` and `PUT /admin/settings` read and save the deposit, the discount limit, the hours to pay, the delivery fees and the InstaPay address. A change applies from then on; prices that are already confirmed stay the same. `GET /settings/public` gives the site the only parts visitors need: the deposit, the hours to pay and the date of the next batch.
 
 ## Payments
 
@@ -183,7 +182,7 @@ Why not Redis with a queue library: it would be one more service to run and pay 
 - the first exchange rate, 1 AED = 16.5 EGP;
 - the settings: 30% deposit, 20% discount limit, 24 hours to pay, and delivery fees of 70 EGP (Alexandria), 140 EGP (Cairo up to 2 kg) and 190 EGP (Cairo up to 5 kg).
 
-The InstaPay address is **not** set. It has to be added, as the setting `instapay_address`, before customers can pay.
+The InstaPay address is **not** set. It has to be added with `PUT /admin/settings` before customers can pay.
 
 The seed only adds what is missing. It never changes a password, a rate or a setting that is already there. For the live site, run it with your own `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`, never the ones above.
 
@@ -200,14 +199,14 @@ To change a table, copy `api/.env.example` to `api/.env` once. Then edit `schema
 
 This needs [Node.js 24](https://nodejs.org). Run `npm ci` once in `api/` and once in `web/`, then use these inside either folder:
 
-| Command             | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `npm run format`    | Formats the code with Prettier            |
-| `npm run lint`      | Looks for likely mistakes with ESLint     |
-| `npm run typecheck` | Checks the TypeScript types               |
-| `npm run build`     | Builds the production version             |
-| `npm test`          | Runs the unit tests (`api/` only for now) |
-| `npm run test:e2e`  | Runs the API tests (`api/` only for now)  |
+| Command             | What it does                          |
+| ------------------- | ------------------------------------- |
+| `npm run format`    | Formats the code with Prettier        |
+| `npm run lint`      | Looks for likely mistakes with ESLint |
+| `npm run typecheck` | Checks the TypeScript types           |
+| `npm run build`     | Builds the production version         |
+| `npm test`          | Runs the unit tests                   |
+| `npm run test:e2e`  | Runs the API tests (`api/` only)      |
 
 `npm run test:e2e` needs PostgreSQL running: `docker compose up -d postgres`. It makes its own databases, named `glow_and_go_test_…`, and leaves yours alone.
 
