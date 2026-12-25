@@ -1,10 +1,12 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 
 /** Settings shared by the real server (main.ts) and the API tests. */
 export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', trustedProxies());
+  app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({
@@ -19,6 +21,7 @@ export function configureApp(app: NestExpressApplication): void {
     .setTitle('Glow & Go API')
     .setDescription('Money is always text in EGP or AED, such as "1320.00".')
     .setVersion('1')
+    .addBearerAuth()
     .build();
   SwaggerModule.setup('api/docs', app, () =>
     SwaggerModule.createDocument(app, config),

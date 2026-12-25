@@ -1,0 +1,145 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { type Decimal, formatMoney } from '../common/money';
+import type { Prisma } from '../generated/prisma/client';
+import { PricingService } from '../pricing/pricing.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type {
+  AdminOrderDto,
+  AdminOrderListDto,
+  AdminOrderSummaryDto,
+  ListOrdersDto,
+} from './admin-orders.dto';
+import { confirmedPrice } from './confirmed-price';
+import { getOrderAmounts } from './order-amounts';
+
+const PAGE_SIZE = 20;
+
+/** What every order needs to be summed up in the list. */
+const SUMMARY_INCLUDE = {
+  batch: { select: { id: true, name: true } },
+  payments: { select: { status: true, confirmedEgp: true } },
+  refunds: { select: { amountEgp: true } },
+} satisfies Prisma.OrderInclude;
+
+type OrderForSummary = Prisma.OrderGetPayload<{
+  include: typeof SUMMARY_INCLUDE;
+}>;
+
+/** An order that is past "quoted" has had its whole deposit confirmed. */
+const DEPOSIT_PAID: Prisma.OrderWhereInput = {
+  OR: [
+    { status: { notIn: ['requested', 'quoted', 'cancelled'] } },
+    // An order can only be cancelled before any payment is confirmed, or after
+    // the deposit is paid. So a confirmed payment shows which it was.
+    { status: 'cancelled', payments: { some: { status: 'confirmed' } } },
+  ],
+};
+
+/** Orders as Karen sees them. OrdersService has what customers may see. */
+@Injectable()
+export class AdminOrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pricing: PricingService,
+  ) {}
+
+  async list(filters: ListOrdersDto): Promise<AdminOrderListDto> {
+    const { status, batch, phone, depositPaid, page = 1 } = filters;
+    const where: Prisma.OrderWhereInput = {
+      status,
+      batchId: batch,
+      contactPhone: phone,
+      ...(depositPaid === true && { AND: DEPOSIT_PAID }),
+      ...(depositPaid === false && { NOT: DEPOSIT_PAID }),
+    };
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        include: SUMMARY_INCLUDE,
+        orderBy: { id: 'desc' },
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    const now = new Date();
+    return {
+      orders: orders.map((order) => this.summarise(order, now)),
+      page,
+      pageSize: PAGE_SIZE,
+      total,
+    };
+  }
+
+  async get(id: number): Promise<AdminOrderDto> {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      include: {
+        ...SUMMARY_INCLUDE,
+        exchangeRate: true,
+        items: { orderBy: { id: 'asc' } },
+        statusHistory: {
+          orderBy: { id: 'asc' },
+          include: { changedBy: { select: { email: true } } },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException('There is no order with this id.');
+
+    return {
+      ...this.summarise(order, new Date()),
+      address: order.address,
+      aedToEgp: order.exchangeRate.aedToEgp.toString(),
+      discountLimitPercent: order.discountLimitPercent.toString(),
+      deliveredAt: order.deliveredAt,
+      items: order.items.map((item) => ({
+        id: item.id,
+        sheinUrl: item.sheinUrl,
+        size: item.size,
+        color: item.color,
+        quantity: item.quantity,
+        originalPriceAed: formatMoney(item.originalPriceAed),
+        discountedPriceAed: formatMoney(item.discountedPriceAed),
+        chargedPriceAed: moneyOrNull(item.chargedPriceAed),
+        unitPriceEgp: moneyOrNull(item.unitPriceEgp),
+        lineTotalEgp: moneyOrNull(item.lineTotalEgp),
+        heavySurchargeEgp: formatMoney(item.heavySurchargeEgp),
+        removedQuantity: item.removedQuantity,
+        removedReason: item.removedReason,
+      })),
+      history: order.statusHistory.map((entry) => ({
+        fromStatus: entry.fromStatus,
+        toStatus: entry.toStatus,
+        changedBy: entry.changedBy?.email ?? null,
+        note: entry.note,
+        at: entry.createdAt,
+      })),
+    };
+  }
+
+  private summarise(order: OrderForSummary, now: Date): AdminOrderSummaryDto {
+    const amounts = getOrderAmounts(order, this.pricing, now);
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      quoteExpired: amounts.quoteExpired,
+      paymentInReview: amounts.paymentInReview,
+      contactName: order.contactName,
+      contactPhone: order.contactPhone,
+      city: order.city,
+      deliveryMethod: order.deliveryMethod,
+      batch: order.batch,
+      estimatedItemsEgp: formatMoney(order.estimatedItemsEgp),
+      price: confirmedPrice(order),
+      paidEgp: formatMoney(amounts.paidEgp),
+      refundedEgp: formatMoney(amounts.refundedEgp),
+      balanceEgp: moneyOrNull(amounts.balanceEgp),
+      createdAt: order.createdAt,
+    };
+  }
+}
+
+function moneyOrNull(amount: Decimal | null): string | null {
+  return amount && formatMoney(amount);
+}

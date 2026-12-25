@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** placing and tracking orders (week 4). The API can estimate a price, take an order request and show its progress. There is no admin login yet, so prices cannot be confirmed, and the site shows a placeholder page that checks the API is running.
+**Status:** admin login and orders list (week 5). The API can estimate a price, take an order request and show its progress, and the owner can log in to see orders and set the exchange rate. Confirming prices and payments comes next. The site is still a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -11,7 +11,8 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/`                     | The API: NestJS and TypeScript                         |
 | `api/prisma/`              | The database tables, migrations and starting data      |
 | `api/src/pricing/`         | Every price calculation, in one place                  |
-| `api/src/orders/`          | Placing and tracking orders                            |
+| `api/src/orders/`          | Placing, tracking and listing orders                   |
+| `api/src/auth/`            | The admin login                                        |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
 | `.github/workflows/ci.yml` | Checks that GitHub runs on pull requests and on `main` |
@@ -69,7 +70,7 @@ Nothing is saved. The estimate leaves out heavy surcharges, and for Cairo it sho
 | Pieces of one item   | 99           |
 | Different items      | 50           |
 
-The exchange rate is read and set at `/api/v1/admin/exchange-rates`. **That address refuses everyone until the admin login is built in week 5.** A new rate must be above 0 and no more than 100, to catch typing 165 for 16.5. Rates are only added, never edited, so an order keeps the rate it was priced at.
+The exchange rate is read and set at `/api/v1/admin/exchange-rates`, after [logging in](#admin-login). A new rate must be above 0 and no more than 100, to catch typing 165 for 16.5. Rates are only added, never edited, so an order keeps the rate it was priced at.
 
 ## Orders
 
@@ -83,11 +84,35 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 
 One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
 
+## Admin login
+
+To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/admin/auth/login`, then **Try it out** and **Execute**. The example is the account that `docker compose up` creates. Copy the `accessToken` from the answer, choose **Authorize** at the top of the page and paste it. The admin endpoints now work.
+
+- **The access token** goes with every admin request and lasts 15 minutes.
+- **The refresh token** gets a new access token, so the owner logs in once every 7 days. It is in a cookie that scripts cannot read, and the database holds only its hash.
+- **Logging out** ends that login at once, on that device only.
+- **Limits:** one visitor can try to log in 10 times in 15 minutes.
+- The cookie is only sent over https. Chrome, Edge and Firefox make an exception for `localhost`; Safari may not.
+
+`GET /api/v1/admin/orders` lists orders, newest first, 20 to a page. These filters can be used together:
+
+| Filter        | Example              | Shows                                          |
+| ------------- | -------------------- | ---------------------------------------------- |
+| `status`      | `?status=requested`  | Orders with that status                        |
+| `batch`       | `?batch=3`           | Orders in the batch with that id               |
+| `phone`       | `?phone=01012345678` | Orders from that phone, however it was written |
+| `depositPaid` | `?depositPaid=true`  | Orders whose deposit is, or is not, confirmed  |
+| `page`        | `?page=2`            | The next 20                                    |
+
+To protect a new endpoint, put `@AdminOnly()` on it or its controller. A test reads every `/admin/` endpoint from Swagger and fails if one works without a login.
+
+The live site needs its own `JWT_SECRET`, long and random. The API does not start without one. Changing it makes every access token stop working.
+
 ## The database
 
 `docker compose up` creates the tables and adds the starting data by itself. The starting data is:
 
-- one admin account. On your computer it is `admin@example.com` with password `glow_local_only`. There is no login page yet;
+- one admin account. On your computer it is `admin@example.com` with password `glow_local_only`;
 - the first exchange rate, 1 AED = 16.5 EGP;
 - the settings: 30% deposit, 20% discount limit, 24 hours to pay, and delivery fees of 70 EGP (Alexandria), 140 EGP (Cairo up to 2 kg) and 190 EGP (Cairo up to 5 kg).
 

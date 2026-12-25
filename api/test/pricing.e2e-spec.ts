@@ -1,8 +1,8 @@
-import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import type { App } from 'supertest/types';
 import type { PrismaClient } from '../src/generated/prisma/client';
-import { startTestApp } from './test-app';
+import { createAdmin, logIn, startTestApp } from './test-app';
 import { createTestDatabase } from './test-database';
 
 const SETTINGS = {
@@ -20,21 +20,20 @@ const DRESS = {
 const QUOTE = { items: [DRESS], city: 'alexandria', deliveryMethod: 'courier' };
 
 describe('Quotes and exchange rates (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication<Server>;
   let prisma: PrismaClient;
-  let url: string;
   let adminId: number;
+  let token: string;
 
   beforeAll(async () => {
+    let url: string;
     ({ url, prisma } = await createTestDatabase('pricing'));
-    const admin = await prisma.adminUser.create({
-      data: { email: 'owner@example.com', passwordHash: 'unused' },
-    });
-    adminId = admin.id;
+    adminId = await createAdmin(prisma);
     await prisma.setting.createMany({
       data: Object.entries(SETTINGS).map(([key, value]) => ({ key, value })),
     });
-    app = await startTestApp(url, { adminId });
+    app = await startTestApp(url);
+    token = await logIn(app);
   });
 
   beforeEach(async () => {
@@ -55,6 +54,7 @@ describe('Quotes and exchange rates (e2e)', () => {
   const setRate = (body: object) =>
     request(app.getHttpServer())
       .post('/api/v1/admin/exchange-rates')
+      .set('Authorization', token)
       .send(body);
 
   describe('POST /quotes', () => {
@@ -223,6 +223,7 @@ describe('Quotes and exchange rates (e2e)', () => {
       await setRate({ aedToEgp: '17.25' }).expect(201);
       const { body } = (await request(app.getHttpServer())
         .get('/api/v1/admin/exchange-rates')
+        .set('Authorization', token)
         .expect(200)) as { body: unknown };
       expect(body).toEqual([
         {
@@ -243,23 +244,11 @@ describe('Quotes and exchange rates (e2e)', () => {
     );
   });
 
-  describe('without an admin login', () => {
-    let publicApp: INestApplication<App>;
-
-    beforeAll(async () => {
-      publicApp = await startTestApp(url);
-    });
-
-    afterAll(async () => {
-      await publicApp.close();
-    });
-
-    it('refuses to show or change exchange rates', async () => {
-      const server = publicApp.getHttpServer();
-      const path = '/api/v1/admin/exchange-rates';
-      await request(server).get(path).expect(401);
-      await request(server).post(path).send({ aedToEgp: '1' }).expect(401);
-      expect(await prisma.exchangeRate.count()).toBe(1);
-    });
+  it('refuses to show or change exchange rates without a login', async () => {
+    const server = app.getHttpServer();
+    const path = '/api/v1/admin/exchange-rates';
+    await request(server).get(path).expect(401);
+    await request(server).post(path).send({ aedToEgp: '1' }).expect(401);
+    expect(await prisma.exchangeRate.count()).toBe(1);
   });
 });

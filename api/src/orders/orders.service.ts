@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Decimal, formatMoney } from '../common/money';
+import { formatMoney } from '../common/money';
 import { normalisePhone } from '../common/phone';
 import { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
@@ -7,8 +7,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { QuotesService } from '../quotes/quotes.service';
 import { SettingsService } from '../settings/settings.service';
 import type { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
+import { confirmedPrice } from './confirmed-price';
+import { getOrderAmounts } from './order-amounts';
 import { newOrderNumber } from './order-number';
-import { getPaymentDue, isQuoteExpired } from './payment-due';
+import { getPaymentDue } from './payment-due';
 import type { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
 
 const ORDER_NUMBER_ATTEMPTS = 5;
@@ -94,26 +96,8 @@ export class OrdersService {
       );
     }
 
-    const confirmedPaymentsEgp = order.payments
-      .filter((payment) => payment.status === 'confirmed')
-      .map((payment) => payment.confirmedEgp ?? new Decimal(0));
-    const refundsEgp = order.refunds.map((refund) => refund.amountEgp);
-    const paidEgp = Decimal.sum(0, ...confirmedPaymentsEgp);
-    const balanceEgp =
-      order.totalEgp &&
-      this.pricing.balance({
-        // Nothing is charged for a cancelled order, so any money paid is owed
-        // back.
-        totalEgp:
-          order.status === 'cancelled' ? new Decimal(0) : order.totalEgp,
-        confirmedPaymentsEgp,
-        refundsEgp,
-      });
-
-    const quoteExpired = isQuoteExpired(order, new Date());
-    const paymentInReview = order.payments.some(
-      (payment) => payment.status === 'pending',
-    );
+    const { quoteExpired, paymentInReview, paidEgp, refundedEgp, balanceEgp } =
+      getOrderAmounts(order, this.pricing, new Date());
     const due = getPaymentDue({
       status: order.status,
       quoteExpired,
@@ -134,7 +118,7 @@ export class OrdersService {
       estimatedItemsEgp: formatMoney(order.estimatedItemsEgp),
       price: confirmedPrice(order),
       paidEgp: formatMoney(paidEgp),
-      refundedEgp: formatMoney(Decimal.sum(0, ...refundsEgp)),
+      refundedEgp: formatMoney(refundedEgp),
       balanceEgp: balanceEgp && formatMoney(balanceEgp),
       paymentInReview,
       paymentDue: due && {
@@ -144,31 +128,4 @@ export class OrdersService {
       },
     };
   }
-}
-
-/** These fields are all empty until the price is confirmed, then all filled. */
-function confirmedPrice(order: {
-  itemsTotalEgp: Decimal | null;
-  deliveryFeeEgp: Decimal | null;
-  totalEgp: Decimal | null;
-  depositEgp: Decimal | null;
-  quoteExpiresAt: Date | null;
-}): TrackedOrderDto['price'] {
-  const { itemsTotalEgp, deliveryFeeEgp, totalEgp, depositEgp } = order;
-  if (
-    !itemsTotalEgp ||
-    !deliveryFeeEgp ||
-    !totalEgp ||
-    !depositEgp ||
-    !order.quoteExpiresAt
-  ) {
-    return null;
-  }
-  return {
-    itemsTotalEgp: formatMoney(itemsTotalEgp),
-    deliveryFeeEgp: formatMoney(deliveryFeeEgp),
-    totalEgp: formatMoney(totalEgp),
-    depositEgp: formatMoney(depositEgp),
-    expiresAt: order.quoteExpiresAt,
-  };
 }

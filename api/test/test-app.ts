@@ -1,34 +1,48 @@
 import type { Server } from 'node:http';
-import type { ExecutionContext } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { hash } from 'argon2';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { AdminGuard, type AdminRequest } from '../src/auth/admin.guard';
 import { configureApp } from '../src/configure-app';
+import type { PrismaClient } from '../src/generated/prisma/client';
 
-/**
- * Starts the API against one database.
- *
- * With `adminId`, every request counts as that admin. Without it, the real
- * AdminGuard is used.
- */
+export const JWT_SECRET = 'a-secret-that-only-the-tests-use';
+export const ADMIN = {
+  email: 'owner@example.com',
+  password: 'a-long-test-password',
+};
+
+/** Starts the API against one database. */
 export async function startTestApp(
   databaseUrl: string,
-  { adminId }: { adminId?: number } = {},
 ): Promise<NestExpressApplication<Server>> {
   process.env.DATABASE_URL = databaseUrl;
-  const builder = Test.createTestingModule({ imports: [AppModule] });
-  if (adminId !== undefined) {
-    builder.overrideGuard(AdminGuard).useValue({
-      canActivate(context: ExecutionContext) {
-        context.switchToHttp().getRequest<AdminRequest>().adminId = adminId;
-        return true;
-      },
-    });
-  }
-  const module = await builder.compile();
+  process.env.JWT_SECRET = JWT_SECRET;
+  const module = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   const app = module.createNestApplication<NestExpressApplication<Server>>();
   configureApp(app);
   await app.init();
   return app;
+}
+
+/** Adds the admin that `logIn` logs in as, and returns its id. */
+export async function createAdmin(prisma: PrismaClient): Promise<number> {
+  const { id } = await prisma.adminUser.create({
+    data: { email: ADMIN.email, passwordHash: await hash(ADMIN.password) },
+  });
+  return id;
+}
+
+/** Logs in as a person would. Returns the Authorization header to send. */
+export async function logIn(
+  app: NestExpressApplication<Server>,
+): Promise<string> {
+  const response = await request(app.getHttpServer())
+    .post('/api/v1/admin/auth/login')
+    .send(ADMIN)
+    .expect(200);
+  return `Bearer ${(response.body as { accessToken: string }).accessToken}`;
 }
