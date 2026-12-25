@@ -243,13 +243,13 @@ Customers pay in the InstaPay app, then send the transaction reference and a scr
 - **Limits:** a payment is never confirmed above the balance, and a refund never goes above the money owed to the customer.
 - **Screenshots** must be JPEG, PNG or WebP images of 5 MB or less, checked by content.
 
-On your computer, screenshots are saved in a folder (`SCREENSHOT_FOLDER`). The live site needs `CLOUDINARY_URL`, because its own disk is wiped at every update. The API does not start with neither. **Cloudinary has not been tried with a real account yet**, including whether its expiring links work on the free plan.
+On your computer, screenshots are saved in a folder (`SCREENSHOT_FOLDER`). The live site needs `CLOUDINARY_URL`, because its own disk is wiped at every update. The API does not start with neither. The dashboard shows each one through a Cloudinary link that stops working after 10 minutes.
 
 To try the whole flow while the app is running, use `.github/order-flow.sh`. It makes an order, confirms its price, pays the deposit and confirms it.
 
 ## Email alerts
 
-The owner gets an email when an order is placed, when a payment waits to be checked, and when a customer chooses delivery or pickup or changes that choice. They are off until `RESEND_API_KEY` and `ALERT_EMAIL_TO` are set (see `api/.env.example`). **They have not been tried with a real Resend account yet.**
+The owner gets an email when an order is placed, when a payment waits to be checked, and when a customer chooses delivery or pickup or changes that choice. They are off until `RESEND_API_KEY` and `ALERT_EMAIL_TO` are set (see `api/.env.example`).
 
 - **The queue is a table**, `email_alerts`. An alert is saved in the same step as its order, payment or choice, so it cannot be lost if the server stops. The customer never waits for an email.
 - **If sending fails**, it tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then gives up. The order is still in the dashboard, and the reason is in `last_error`. A retry that comes due while the server is stopped or asleep happens when it next starts.
@@ -338,9 +338,15 @@ If the password is refused, the update fails, the old version keeps running and 
 
 `TRUSTED_PROXIES` tells the API which address belongs to the visitor. Railway does not document the number, so it was measured on the live site on 26 December 2026. With `1`, everyone who came through the same Railway proxy shared one limit. With `2`, each visitor has their own, and a made-up `X-Forwarded-For` does not get around it. Measure it again if the host changes.
 
-### Not checked yet
+### Checked on the live site
 
-Resend's emails, and Cloudinary's expiring links on the free plan.
+On 26 December 2026, with real free accounts and a made-up order:
+
+- **Emails:** the alert for a new order reached the owner's inbox.
+- **Screenshots:** a payment picture was saved in Cloudinary and showed in the dashboard.
+- **Expiring links:** a link made to last 15 seconds opened after 12 seconds, and Cloudinary refused it with `401` after 20. The dashboard's links are made the same way and last 10 minutes.
+
+Cloudinary lets a browser keep a picture for 30 days. So an old link can still open in the browser that already showed it, but not in another one. On a shared computer, clear the browser's saved files after using the dashboard.
 
 ## Check your code
 

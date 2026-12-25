@@ -130,4 +130,4 @@ A merge to `main` goes live only if all of that passes.
 
 ## Status
 
-The site is online on [Railway](https://railway.com). It has not taken a real customer's order yet, and emails and payment screenshots are still being checked there.
+The site is online on [Railway](https://railway.com). Its emails, payment screenshots and request limits have been tested there. It has not taken a real customer's order yet.
