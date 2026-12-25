@@ -37,6 +37,21 @@ export async function assignBatch(
       `The batch can change only before the order is placed with SHEIN: ${numbers}.`,
     );
   }
+  // A SHEIN order's items stay in its batch, or their costs would be lost.
+  const bought = await tx.order.findMany({
+    where: {
+      id: { in: orders.filter((o) => o.batchId !== batchId).map((o) => o.id) },
+      items: { some: { sheinOrderId: { not: null } } },
+    },
+    select: { orderNumber: true },
+    orderBy: { id: 'asc' },
+  });
+  if (bought.length > 0) {
+    const numbers = bought.map(({ orderNumber }) => orderNumber).join(', ');
+    throw new ConflictException(
+      `Take the items out of their SHEIN order first: ${numbers}.`,
+    );
+  }
   await tx.order.updateMany({
     where: { id: { in: orders.map(({ id }) => id) } },
     data: { batchId },

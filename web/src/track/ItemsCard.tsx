@@ -70,13 +70,11 @@ function ItemRow({
         )}
       </div>
       <p className="text-right font-semibold">
-        {isGone && reason ? (
-          reason
-        ) : hasPrice && item.lineTotalEgp ? (
-          formatEgp(item.lineTotalEgp)
-        ) : (
-          'Waiting for price'
-        )}
+        {isGone && reason
+          ? reason
+          : hasPrice && item.lineTotalEgp
+            ? formatEgp(item.lineTotalEgp)
+            : 'Waiting for price'}
       </p>
     </li>
   );
