@@ -1,0 +1,168 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
+import { IsId } from '../common/is-id';
+import { IsEgyptianMobile } from '../common/phone';
+import {
+  City,
+  DeliveryMethod,
+  OrderStatus,
+  RemovedReason,
+} from '../generated/prisma/enums';
+import { ConfirmedPriceDto } from './track-order.dto';
+
+/** Filters that are left out are not applied. Together, all must match. */
+export class ListOrdersDto {
+  @ApiPropertyOptional({ enum: OrderStatus, enumName: 'OrderStatus' })
+  @IsOptional()
+  @IsEnum(OrderStatus)
+  status?: OrderStatus;
+
+  /** A batch's id. */
+  @IsOptional()
+  @IsId()
+  batch?: number;
+
+  /** The whole number. 010... and +2010... are the same number. */
+  @IsOptional()
+  @IsEgyptianMobile()
+  phone?: string;
+
+  /** True for orders whose deposit is confirmed, false for the others. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  depositPaid?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  page?: number = 1;
+}
+
+export class OrderIdDto {
+  @IsId()
+  id: number;
+}
+
+export class OrderBatchDto {
+  id: number;
+  name: string;
+}
+
+export class AdminOrderSummaryDto {
+  id: number;
+  orderNumber: string;
+
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
+  status: OrderStatus;
+
+  /** True if the deposit was not paid in time. The price must be confirmed again. */
+  quoteExpired: boolean;
+
+  /** True while a payment is waiting to be checked. */
+  paymentInReview: boolean;
+
+  contactName: string;
+  contactPhone: string;
+
+  @ApiProperty({ enum: City, enumName: 'City' })
+  city: City;
+
+  @ApiProperty({ enum: DeliveryMethod, enumName: 'DeliveryMethod' })
+  deliveryMethod: DeliveryMethod;
+
+  /** Null until the order is put in a batch. */
+  batch: OrderBatchDto | null;
+
+  /** The first estimate of the items, without delivery or heavy surcharges. */
+  estimatedItemsEgp: string;
+
+  /** Null until the price is confirmed. */
+  price: ConfirmedPriceDto | null;
+
+  /** Confirmed payments only. */
+  paidEgp: string;
+  refundedEgp: string;
+
+  /** Null until the price is confirmed. Below zero is money owed to the customer. */
+  balanceEgp: string | null;
+
+  createdAt: Date;
+}
+
+export class AdminOrderListDto {
+  /** Newest first. */
+  orders: AdminOrderSummaryDto[];
+  page: number;
+  pageSize: number;
+  /** How many orders match the filters, on all pages. */
+  total: number;
+}
+
+export class AdminOrderItemDto {
+  id: number;
+  sheinUrl: string | null;
+  size: string | null;
+  color: string | null;
+  quantity: number;
+  originalPriceAed: string;
+  discountedPriceAed: string;
+
+  /** This and the EGP prices are null until the price is confirmed. */
+  chargedPriceAed: string | null;
+  unitPriceEgp: string | null;
+  lineTotalEgp: string | null;
+
+  /** Per piece. "0.00" if the item is not heavy. */
+  heavySurchargeEgp: string;
+  removedQuantity: number;
+
+  @ApiProperty({
+    enum: RemovedReason,
+    enumName: 'RemovedReason',
+    nullable: true,
+  })
+  removedReason: RemovedReason | null;
+}
+
+export class AdminOrderHistoryDto {
+  /** Null for the first entry. */
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', nullable: true })
+  fromStatus: OrderStatus | null;
+
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
+  toStatus: OrderStatus;
+
+  /** The admin's email. Null when the customer or the app made the change. */
+  changedBy: string | null;
+  note: string | null;
+  at: Date;
+}
+
+export class AdminOrderDto extends AdminOrderSummaryDto {
+  /** Null for pickup. */
+  address: string | null;
+
+  /** The rate this order is priced at, which may not be today's. */
+  aedToEgp: string;
+
+  /** The most of SHEIN's discount passed on for this order, such as "20". */
+  discountLimitPercent: string;
+  deliveredAt: Date | null;
+  items: AdminOrderItemDto[];
+
+  /** Oldest first. */
+  history: AdminOrderHistoryDto[];
+}

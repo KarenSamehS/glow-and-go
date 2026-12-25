@@ -30,6 +30,8 @@ services:
       # Throwaway login for this computer. Never reuse it for the live site.
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: glow_local_only
+      # Signs the admin's access tokens. The live site needs its own secret.
+      JWT_SECRET: for_local_work_only_never_use_this_live
     ports:
       - '127.0.0.1:3000:3000'
     volumes:

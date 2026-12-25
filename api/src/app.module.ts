@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { minutes, ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
 import { HealthController } from './health/health.controller';
 import { OrdersModule } from './orders/orders.module';
@@ -6,7 +8,17 @@ import { PrismaModule } from './prisma/prisma.module';
 import { QuotesModule } from './quotes/quotes.module';
 
 @Module({
-  imports: [PrismaModule, ExchangeRatesModule, QuotesModule, OrdersModule],
+  imports: [
+    // Controllers that need a limit use ThrottlerGuard and set one for each
+    // endpoint. This one is the fallback. The counts are kept in memory, which
+    // is enough while the API runs as one server.
+    ThrottlerModule.forRoot([{ limit: 10, ttl: minutes(1) }]),
+    PrismaModule,
+    AuthModule,
+    ExchangeRatesModule,
+    QuotesModule,
+    OrdersModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}
