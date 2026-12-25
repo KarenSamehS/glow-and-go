@@ -363,6 +363,26 @@ describe('Placing and tracking orders (e2e)', () => {
         status: 'requested',
         quoteExpired: false,
         timeline: [{ status: 'requested', at: expect.any(String) as string }],
+        items: [
+          {
+            sheinUrl: DRESS.sheinUrl,
+            size: 'M',
+            color: 'Pink',
+            quantity: 1,
+            removedQuantity: 0,
+            removedReason: null,
+            lineTotalEgp: null,
+          },
+          {
+            sheinUrl: BAG.sheinUrl,
+            size: null,
+            color: null,
+            quantity: 2,
+            removedQuantity: 0,
+            removedReason: null,
+            lineTotalEgp: null,
+          },
+        ],
         price: null,
         deliveryMethod: null,
         deliveryChoice: null,
@@ -400,6 +420,36 @@ describe('Placing and tracking orders (e2e)', () => {
         },
       });
       expect(JSON.stringify(tracked)).not.toContain('Private note');
+    });
+
+    it('shows what each item costs, and what was taken off', async () => {
+      const { id, orderNumber } = await quotedOrder();
+      const [dress, bag] = await prisma.orderItem.findMany({
+        where: { orderId: id },
+        orderBy: { id: 'asc' },
+      });
+      await prisma.orderItem.update({
+        where: { id: dress.id },
+        data: { lineTotalEgp: '1320' },
+      });
+      await prisma.orderItem.update({
+        where: { id: bag.id },
+        data: {
+          lineTotalEgp: '1090',
+          removedQuantity: 1,
+          removedReason: 'out_of_stock',
+        },
+      });
+      expect(await trackOrder(orderNumber)).toMatchObject({
+        items: [
+          { lineTotalEgp: '1320.00', removedQuantity: 0 },
+          {
+            lineTotalEgp: '1090.00',
+            removedQuantity: 1,
+            removedReason: 'out_of_stock',
+          },
+        ],
+      });
     });
 
     it('works before there is an InstaPay address', async () => {

@@ -5,7 +5,8 @@ describe('isSheinLink', () => {
     'https://shein.com/dress-p-123.html',
     'https://ar.shein.com/Some-Dress-p-123-cat-1727.html?mallCode=1',
     'https://m.shein.com/ar-en/dress-p-123.html',
-    'https://onelink.shein.com/51/abc?shc=2_x',
+    // What the SHEIN app's Share button gives, with a made-up code.
+    'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGhIjKlM',
     'HTTPS://WWW.SHEIN.COM/dress',
   ])('accepts %s', (link) => {
     expect(isSheinLink(link)).toBe(true);

@@ -22,8 +22,8 @@ const MAX_ATTEMPTS = WAITS.length + 1;
  * Emails Karen in the background about things that wait for Karen.
  *
  * The queue is the email_alerts table. An alert is saved in the same step as
- * its order or payment, so none is lost if the server stops, and a customer
- * never waits for an email.
+ * its order, payment or delivery choice, so none is lost if the server stops,
+ * and a customer never waits for an email.
  *
  * It does not ask the database again and again, which would keep the free one
  * awake and use up its hours. It looks when there is a new alert, when a retry

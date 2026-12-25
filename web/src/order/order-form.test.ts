@@ -45,7 +45,8 @@ describe('rules', () => {
   it.each([
     'https://ar.shein.com/dress-p-1.html',
     ' https://shein.com/x ',
-    'https://onelink.shein.com/1/abc',
+    // What the SHEIN app's Share button gives, with a made-up code.
+    'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGhIjKlM',
   ])('accepts the link %s', (link) => {
     expect(rules.sheinUrl(link)).toBe(true);
   });

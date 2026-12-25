@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../api/client.ts';
-import { placeOrder } from '../api/orders.ts';
+import { type OrderLogin, placeOrder } from '../api/orders.ts';
 import { usePublicSettings } from '../api/settings.ts';
 import {
   card,
@@ -82,9 +82,10 @@ function OrderForm({
   const sending = useMutation({
     mutationFn: (values: OrderValues) =>
       placeOrder(toOrderRequest(values), idempotencyKey),
-    onSuccess: ({ orderNumber }) => {
+    onSuccess: ({ orderNumber }, { phone }) => {
       clearDraft();
-      void navigate('/order/placed', { replace: true, state: { orderNumber } });
+      const state: OrderLogin = { orderNumber, phone: phone.trim() };
+      void navigate('/order/placed', { replace: true, state });
     },
   });
   const isBusy = sending.isPending || sending.isSuccess;
