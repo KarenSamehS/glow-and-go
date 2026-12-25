@@ -14,11 +14,20 @@ export class ApiError extends Error {
   }
 }
 
+type StandIn = (path: string, init: RequestInit) => unknown;
+let standIn: StandIn | null = null;
+
+/** Answers every call in the browser instead, so none can leave this page. */
+export function answerInstead(answer: StandIn | null): void {
+  standIn = answer;
+}
+
 /** Calls the API. Throws an ApiError, or another error if there is no answer. */
 export async function callApi<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
+  if (standIn) return standIn(path, init) as T;
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const response = await fetch(`/api/v1${path}`, {
     ...init,

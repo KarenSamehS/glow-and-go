@@ -42,7 +42,14 @@ describe('The built site (e2e)', () => {
 
   const get = (path: string) => request(app.getHttpServer()).get(path);
 
-  it.each(['/', '/order', '/track/order', '/admin/batches/3?tab=profit'])(
+  it.each([
+    '/',
+    '/demo',
+    '/demo/admin/orders/2',
+    '/order',
+    '/track/order',
+    '/admin/batches/3?tab=profit',
+  ])(
     'opens the site at %s, and asks for the newest one each time',
     async (path) => {
       const response = await get(path).expect(200, PAGE);
