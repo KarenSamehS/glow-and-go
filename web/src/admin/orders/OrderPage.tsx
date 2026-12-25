@@ -5,6 +5,7 @@ import { pageTitle } from '../../layout/styles.ts';
 import { Loaded } from '../parts/Loaded.tsx';
 import { Pill } from '../parts/Pill.tsx';
 import { CustomerCard } from './CustomerCard.tsx';
+import { DeleteOrder } from './DeleteOrder.tsx';
 import { HistoryCard } from './HistoryCard.tsx';
 import { ItemsCard } from './ItemsCard.tsx';
 import { MessageCard } from './MessageCard.tsx';
@@ -69,6 +70,7 @@ function Order({ order }: { order: AdminOrder }) {
           <CustomerCard order={order} />
           <PaymentsCard order={order} />
           <HistoryCard order={order} />
+          <DeleteOrder order={order} />
         </div>
       </div>
     </>

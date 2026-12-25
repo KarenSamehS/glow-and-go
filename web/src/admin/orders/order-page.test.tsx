@@ -9,7 +9,12 @@ import {
   pricedOrder,
   Refusal,
 } from '../test-dashboard.tsx';
-import type { AdminOrder, ConfirmPrice, PricePreview } from './orders-api.ts';
+import type {
+  AdminOrder,
+  ConfirmPrice,
+  OrderPayment,
+  PricePreview,
+} from './orders-api.ts';
 
 const ORDER = 'GET /admin/orders/1';
 const PREVIEW = 'POST /admin/orders/1/preview-price';
@@ -442,6 +447,88 @@ describe('Moving an order along', () => {
     });
   });
 });
+
+describe('Deleting an order', () => {
+  const DELETE = 'DELETE /admin/orders/1';
+  const LIST = 'GET /admin/orders?page=1';
+  const noOrders = { orders: [], page: 1, pageSize: 20, total: 0 };
+  const askToDelete = async () =>
+    userEvent.click(await button('Delete this customer order'));
+
+  it('asks once more, then goes back to the list', async () => {
+    const { changes } = open(newOrder({ status: 'cancelled' }), {
+      [DELETE]: undefined,
+      [LIST]: noOrders,
+    });
+    await askToDelete();
+    expect(screen.getByText(/You cannot get it back/)).not.toHaveTextContent(
+      /paid|payment|profit/,
+    );
+    expect(changes).toHaveLength(0);
+    await userEvent.click(await button('Yes, delete it'));
+    expect(
+      await screen.findByRole('heading', { name: 'Customer orders' }),
+    ).toBeVisible();
+    expect(changes.map(({ request }) => request)).toEqual([DELETE]);
+  });
+
+  it('warns about confirmed money and the profit', async () => {
+    const order = pricedOrder({
+      status: 'ordered',
+      paidEgp: '693.00',
+      batch: { id: 3, name: 'January' },
+      payments: [payment('confirmed')],
+    });
+    const { changes } = open(order, {
+      [`${DELETE}?evenIfPaid=true`]: undefined,
+      [LIST]: noOrders,
+    });
+    await askToDelete();
+    const question = screen.getByText(/You cannot get it back/);
+    expect(question).toHaveTextContent('Mariam paid 693 EGP');
+    expect(question).toHaveTextContent('The profit of January changes');
+    await userEvent.click(await button('Yes, delete it'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+  });
+
+  it('warns about a payment that came in meanwhile, and stays', async () => {
+    const answers: Record<string, unknown> = {
+      [ORDER]: pricedOrder(),
+      [DELETE]: () => {
+        answers[ORDER] = pricedOrder({
+          paymentInReview: true,
+          payments: [payment('pending')],
+        });
+        return new Refusal(409, 'The customer sent a payment.');
+      },
+    };
+    openDashboard('/admin/orders/1', answers);
+    await askToDelete();
+    await userEvent.click(await button('Yes, delete it'));
+    expect(
+      await screen.findByText('The customer sent a payment.'),
+    ).toBeVisible();
+    await askToDelete();
+    expect(screen.getByText(/You cannot get it back/)).toHaveTextContent(
+      'a payment that you have not checked yet',
+    );
+  });
+});
+
+function payment(status: 'pending' | 'confirmed'): OrderPayment {
+  return {
+    id: 5,
+    type: 'deposit',
+    status,
+    expectedEgp: '693.00',
+    confirmedEgp: status === 'confirmed' ? '693.00' : null,
+    instapayReference: 'TEST1234',
+    rejectNote: null,
+    submittedAt: '2027-01-05T12:00:00.000Z',
+    reviewedBy: null,
+    reviewedAt: null,
+  };
+}
 
 describe('The items of an order', () => {
   it('takes pieces off, counting the ones already gone', async () => {

@@ -185,3 +185,9 @@ export const recordRefund = (
   id: number,
   refund: { amountEgp: string; reason: string; instapayReference: string },
 ) => sendToAdmin('POST', `/admin/orders/${id}/refunds`, refund);
+/** `evenIfPaid` says that the warning about the customer's money was shown. */
+export const deleteOrder = (id: number, evenIfPaid: boolean) =>
+  sendToAdmin(
+    'DELETE',
+    `/admin/orders/${id}${evenIfPaid ? '?evenIfPaid=true' : ''}`,
+  );

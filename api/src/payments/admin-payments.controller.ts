@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -18,6 +19,7 @@ import {
   AdminPaymentListDto,
   ConfirmPaymentDto,
   CreateRefundDto,
+  DeleteOrderDto,
   ListPaymentsDto,
   PaymentIdDto,
   RejectPaymentDto,
@@ -102,5 +104,22 @@ export class AdminPaymentsController {
   ): Promise<AdminOrderDto> {
     await this.payments.refund(id, body, request.user.id);
     return this.orders.get(id);
+  }
+
+  /**
+   * Deletes a customer order for good, with its items, payments, screenshots
+   * and history.
+   */
+  @Delete('orders/:id')
+  @HttpCode(204)
+  @ApiNotFoundResponse({ description: 'There is no order with this id.' })
+  @ApiConflictResponse({
+    description: 'It has a payment or refund, and evenIfPaid was not sent.',
+  })
+  async deleteOrder(
+    @Param() { id }: OrderIdDto,
+    @Query() query: DeleteOrderDto,
+  ): Promise<void> {
+    await this.payments.deleteOrder(id, query);
   }
 }

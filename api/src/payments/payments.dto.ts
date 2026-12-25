@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { IsDecimalText } from '../common/is-decimal-text';
 import { IsId } from '../common/is-id';
 import { IsShortText } from '../common/is-short-text';
@@ -67,6 +75,16 @@ export class ListPaymentsDto {
   @Min(1)
   @Max(100_000)
   page?: number = 1;
+}
+
+export class DeleteOrderDto {
+  /** Delete it although the customer sent money that was not rejected. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  evenIfPaid?: boolean;
 }
 
 export class PaymentIdDto {

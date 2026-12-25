@@ -79,7 +79,11 @@ describe('Payments (e2e)', () => {
     if (file) void post.attach('screenshot', file, 'screenshot.png');
     return post;
   }
-  const admin = (method: 'get' | 'post' | 'patch', path: string, body = {}) =>
+  const admin = (
+    method: 'get' | 'post' | 'patch' | 'delete',
+    path: string,
+    body = {},
+  ) =>
     request(app.getHttpServer())
       [method](`/api/v1/admin/${path}`)
       .set('Authorization', token)
@@ -742,6 +746,111 @@ describe('Payments (e2e)', () => {
     ])('refuses %j', async (change) => {
       const order = await owedForTheBag();
       await refund(order.id, change).expect(400);
+    });
+  });
+
+  describe('DELETE /admin/orders/:id', () => {
+    /** An order at SHEIN with a rejected and a confirmed payment and a refund. */
+    async function withEverything() {
+      const batch = await prisma.batch.create({
+        data: { name: 'January', orderDate: new Date('2027-01-10') },
+      });
+      const { order, id: rejected } = await withPending();
+      await admin('post', `payments/${rejected}/reject`, { note: 'Unclear' });
+      await submit(order).expect(201);
+      const [, { id }] = await paymentsOf(order.id);
+      await admin('post', `payments/${id}/confirm`, { confirmedEgp: '723' });
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'ordered', batchId: batch.id },
+      });
+      await prisma.refund.create({
+        data: {
+          orderId: order.id,
+          orderItemId: order.items[0].id,
+          amountEgp: '10',
+          reason: 'Test',
+          instapayReference: newReference(),
+          refundedById: adminId,
+        },
+      });
+      await prisma.emailAlert.create({
+        data: { orderId: order.id, subject: 'Test', body: 'Test' },
+      });
+      return { order, batch };
+    }
+    const countAll = async () => ({
+      orders: await prisma.order.count(),
+      items: await prisma.orderItem.count(),
+      payments: await prisma.payment.count(),
+      paymentHistory: await prisma.paymentHistory.count(),
+      refunds: await prisma.refund.count(),
+      orderHistory: await prisma.orderStatusHistory.count(),
+      alerts: await prisma.emailAlert.count(),
+      screenshots: readdirSync(folder).length,
+    });
+
+    it('deletes everything about an order, and nothing about others', async () => {
+      await withEverything();
+      const before = await countAll();
+      const { order, batch } = await withEverything();
+      expect(await countAll()).not.toEqual(before);
+
+      await admin('delete', `orders/${order.id}?evenIfPaid=true`).expect(204);
+      expect(await countAll()).toEqual(before);
+      await admin('get', `orders/${order.id}`).expect(404);
+      expect(
+        await bodyOf(admin('get', `batches/${batch.id}/profit`).expect(200)),
+      ).toMatchObject({ items: [] });
+    });
+
+    it('needs no more than a yes when no money was sent', async () => {
+      const requested = await orders.requested();
+      await admin('delete', `orders/${requested.id}`).expect(204);
+
+      const { order, id } = await withPending();
+      await admin('post', `payments/${id}/reject`, { note: 'Unclear' });
+      await admin('delete', `orders/${order.id}`).expect(204);
+      await admin('delete', `orders/${order.id}`).expect(404);
+    });
+
+    it('refuses a payment that the caller may not have seen', async () => {
+      const { order, id } = await withPending();
+      const refuse = async () => {
+        const answer = await admin('delete', `orders/${order.id}`).expect(409);
+        expect(message(answer)).toContain('sent a payment');
+        await admin('delete', `orders/${order.id}?evenIfPaid=false`).expect(
+          409,
+        );
+      };
+      await refuse();
+      await admin('post', `payments/${id}/confirm`, { confirmedEgp: '723' });
+      await refuse();
+      await admin('delete', `orders/${order.id}?evenIfPaid=yes`).expect(400);
+      expect(await paymentsOf(order.id)).toHaveLength(1);
+    });
+
+    it('keeps an order when a payment and the deletion meet', async () => {
+      const order = await orders.priced();
+      const [paid, deleted] = await Promise.all([
+        submit(order),
+        admin('delete', `orders/${order.id}`),
+      ]);
+      expect([
+        [201, 409],
+        [404, 204],
+      ]).toContainEqual([paid.status, deleted.status]);
+      expect(await prisma.order.count({ where: { id: order.id } })).toBe(
+        paid.status === 201 ? 1 : 0,
+      );
+    });
+
+    it('is only for the owner', async () => {
+      const { id } = await orders.requested();
+      await request(app.getHttpServer())
+        .delete(`/api/v1/admin/orders/${id}`)
+        .expect(401);
+      expect(await prisma.order.count({ where: { id } })).toBe(1);
     });
   });
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AlertsService } from '../src/alerts/alerts.service';
@@ -103,6 +104,19 @@ describe('Email alerts (e2e)', () => {
       attempts: 1,
       sentAt: expect.any(Date) as Date,
     });
+  });
+
+  it('goes on when an order is deleted while its email is sent', async () => {
+    const send = jest.spyOn(sender, 'send').mockImplementationOnce(async () => {
+      await prisma.emailAlert.deleteMany();
+    });
+    const readFailed = jest.spyOn(Logger.prototype, 'error');
+    await placeOrder();
+    await wake();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(readFailed).not.toHaveBeenCalled();
+    send.mockRestore();
+    readFailed.mockRestore();
   });
 
   it('asks Karen to enter the items of a cart', async () => {
