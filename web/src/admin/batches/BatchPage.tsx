@@ -6,7 +6,6 @@ import { formatDay } from '../../common/format.ts';
 import { Field } from '../../layout/Field.tsx';
 import {
   card,
-  lineButton,
   mainButton,
   pageTitle,
   textButton,
@@ -24,11 +23,10 @@ import {
   batchProfit,
   type BatchStatus,
   changeBatch,
-  createSheinOrder,
 } from './batches-api.ts';
-import { ItemsToBuy } from './ItemsToBuy.tsx';
+import { ItemCosts } from './ItemCosts.tsx';
+import { NotesCard } from './NotesCard.tsx';
 import { ProfitCard } from './ProfitCard.tsx';
-import { SheinOrderCard } from './SheinOrderCard.tsx';
 import { WeightCharges } from './WeightCharges.tsx';
 
 export function BatchPage() {
@@ -62,7 +60,6 @@ export function BatchPage() {
 function OneBatch({ batch }: { batch: Batch }) {
   const [isEditing, setIsEditing] = useState(false);
   const profit = useQuery(batchProfit(batch.id));
-  const adding = useChange(() => createSheinOrder(batch.id));
   const { label, look } = BATCH_STATUS[batch.status];
   return (
     <>
@@ -74,9 +71,6 @@ function OneBatch({ batch }: { batch: Batch }) {
         SHEIN order day {formatDay(batch.orderDate)}.{' '}
         {batch.orderCount === 1 ? '1 order' : `${batch.orderCount} orders`}.
       </p>
-      {batch.notes && (
-        <p className="mt-1 wrap-anywhere whitespace-pre-line">{batch.notes}</p>
-      )}
       {isEditing ? (
         <BatchForm batch={batch} onDone={() => setIsEditing(false)} />
       ) : (
@@ -98,31 +92,11 @@ function OneBatch({ batch }: { batch: Batch }) {
                   batchId={batch.id}
                   charges={profit.weightCharges}
                 />
+                <NotesCard batch={batch} />
               </div>
               <div className="grid gap-4.5 xl:col-start-1 xl:row-start-1">
-                <BatchOrders batch={batch} profit={profit} />
-                {profit.itemsWithoutSheinOrder.length > 0 && (
-                  <ItemsToBuy batchId={batch.id} profit={profit} />
-                )}
-                {profit.sheinOrders.map((sheinOrder, index) => (
-                  <SheinOrderCard
-                    key={sheinOrder.id}
-                    batchId={batch.id}
-                    sheinOrder={sheinOrder}
-                    name={sheinOrder.reference ?? `SHEIN order ${index + 1}`}
-                  />
-                ))}
-                <div>
-                  <button
-                    type="button"
-                    className={lineButton}
-                    disabled={adding.isPending}
-                    onClick={() => adding.mutate()}
-                  >
-                    Add a SHEIN order
-                  </button>
-                  <Problem error={adding.error} />
-                </div>
+                <BatchOrders batchId={batch.id} />
+                <ItemCosts batchId={batch.id} profit={profit} />
               </div>
             </div>
           )}
@@ -138,7 +112,6 @@ function BatchForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
       name: batch.name,
       orderDate: batch.orderDate,
       status: batch.status as BatchStatus,
-      notes: batch.notes ?? '',
     },
   });
   const { errors } = formState;
@@ -154,11 +127,10 @@ function BatchForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (saving.isPending) return;
-        void handleSubmit(({ name, notes, ...rest }) =>
+        void handleSubmit(({ name, ...rest }) =>
           saving.mutate({
             ...rest,
             name: name.trim(),
-            notes: notes.trim() || null,
           }),
         )();
       }}
@@ -192,12 +164,6 @@ function BatchForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
         Only an open batch takes new orders. This does not change the status of
         the orders in it.
       </p>
-      <Field
-        label="Notes, only for you"
-        autoComplete="off"
-        maxLength={1000}
-        {...register('notes')}
-      />
       <Problem error={saving.error} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <button

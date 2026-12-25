@@ -79,7 +79,7 @@ describe('Payments (e2e)', () => {
     if (file) void post.attach('screenshot', file, 'screenshot.png');
     return post;
   }
-  const admin = (method: 'get' | 'post', path: string, body = {}) =>
+  const admin = (method: 'get' | 'post' | 'patch', path: string, body = {}) =>
     request(app.getHttpServer())
       [method](`/api/v1/admin/${path}`)
       .set('Authorization', token)
@@ -416,6 +416,119 @@ describe('Payments (e2e)', () => {
 
     it('says when there is no such payment', async () => {
       await confirm(999999).expect(404);
+    });
+  });
+
+  describe('joining the next batch once the deposit is paid', () => {
+    const inDays = (days: number) => new Date(Date.now() + days * DAY);
+    const createBatch = (days: number, status: 'open' | 'ordered' = 'open') =>
+      prisma.batch.create({
+        data: { name: 'Test', orderDate: inDays(days), status },
+      });
+    const newBatch = async (days = 10) => {
+      const body = await bodyOf(
+        admin('post', 'batches', {
+          name: 'New',
+          orderDate: inDays(days).toISOString().slice(0, 10),
+        }).expect(201),
+      );
+      return body as { id: number; orderCount: number };
+    };
+    const batchOf = async (id: number) =>
+      (await prisma.order.findUniqueOrThrow({ where: { id } })).batchId;
+    const confirm = (id: number, confirmedEgp = '723') =>
+      admin('post', `payments/${id}/confirm`, { confirmedEgp });
+
+    const closeAll = () =>
+      prisma.batch.updateMany({ data: { status: 'closed' } });
+    beforeEach(closeAll);
+    afterAll(closeAll);
+
+    it('chooses the open batch with the nearest day that has not passed', async () => {
+      await createBatch(-3);
+      await createBatch(2, 'ordered');
+      await createBatch(40);
+      const next = await createBatch(9);
+      const { order, id } = await withPending();
+      await confirm(id).expect(200);
+      expect(await batchOf(order.id)).toBe(next.id);
+    });
+
+    it('keeps the batch Karen already chose', async () => {
+      await createBatch(5);
+      const later = await createBatch(40);
+      const { order, id } = await withPending();
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { batchId: later.id },
+      });
+      await confirm(id).expect(200);
+      expect(await batchOf(order.id)).toBe(later.id);
+    });
+
+    it('waits until less than the deposit becomes the whole deposit', async () => {
+      await createBatch(5);
+      const { order, id } = await withPending();
+      await confirm(id, '100').expect(200);
+      expect(await batchOf(order.id)).toBeNull();
+    });
+
+    it('waits for the next batch to be made if there is none', async () => {
+      await createBatch(-3);
+      const { order, id } = await withPending();
+      const unpaid = await orders.priced();
+      await confirm(id).expect(200);
+      expect(await batchOf(order.id)).toBeNull();
+      // One that is already in the past is not the next one.
+      await newBatch(-1);
+      expect(await batchOf(order.id)).toBeNull();
+      const made = await newBatch();
+      expect(await batchOf(order.id)).toBe(made.id);
+      expect(made.orderCount).toBeGreaterThan(0);
+      expect(await batchOf(unpaid.id)).toBeNull();
+    });
+
+    it('also joins a batch that opens again or gets a later day', async () => {
+      const passed = await createBatch(-3);
+      const closed = await createBatch(5, 'ordered');
+      const first = await withPending();
+      await confirm(first.id).expect(200);
+      await admin('patch', `batches/${closed.id}`, { notes: 'x' }).expect(200);
+      expect(await batchOf(first.order.id)).toBeNull();
+      await admin('patch', `batches/${closed.id}`, { status: 'open' }).expect(
+        200,
+      );
+      expect(await batchOf(first.order.id)).toBe(closed.id);
+
+      await closeAll();
+      const second = await withPending();
+      await confirm(second.id).expect(200);
+      await admin('patch', `batches/${passed.id}`, {
+        status: 'open',
+        orderDate: inDays(4).toISOString().slice(0, 10),
+      }).expect(200);
+      expect(await batchOf(second.order.id)).toBe(passed.id);
+    });
+
+    it('joins one batch when the deposit is confirmed twice at once', async () => {
+      const next = await createBatch(5);
+      const { order, id } = await withPending();
+      const answers = await Promise.all([confirm(id), confirm(id)]);
+      expect(statuses(answers)).toEqual([200, 409]);
+      expect(await batchOf(order.id)).toBe(next.id);
+    });
+
+    it('never misses a batch that is made at the same moment', async () => {
+      const pending = [];
+      for (let i = 0; i < 4; i++) pending.push(await withPending());
+      const [made, ...answers] = await Promise.all([
+        newBatch(),
+        ...pending.map(({ id }) => confirm(id)),
+      ]);
+      expect(statuses(answers)).toEqual([200, 200, 200, 200]);
+      for (const { order } of pending) {
+        expect(await batchOf(order.id)).toBe(made.id);
+      }
     });
   });
 

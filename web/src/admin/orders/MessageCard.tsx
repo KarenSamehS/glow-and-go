@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   card,
   cardTitle,
@@ -7,6 +7,7 @@ import {
   mainButton,
 } from '../../layout/styles.ts';
 import { batchList } from '../batches/batches-api.ts';
+import { TextArea } from '../parts/TextArea.tsx';
 import { settings } from '../settings/settings-api.ts';
 import { orderMessage, whatsappLink } from './messages.ts';
 import type { AdminOrder } from './orders-api.ts';
@@ -34,7 +35,6 @@ export function MessageCard({ order }: { order: AdminOrder }) {
 }
 
 function Message({ order, text }: { order: AdminOrder; text: string }) {
-  const id = useId();
   const [edited, setEdited] = useState(text);
   const [copied, setCopied] = useState('');
   const copy = async () => {
@@ -47,21 +47,15 @@ function Message({ order, text }: { order: AdminOrder; text: string }) {
   };
   return (
     <>
-      <div className="grid gap-1.5">
-        <label htmlFor={id} className="text-[15px] font-semibold">
-          Message
-        </label>
-        <textarea
-          id={id}
-          rows={7}
-          className="field-sizing-content min-h-40 w-full resize-y rounded-xl border-[1.5px] border-edge bg-white px-3.5 py-2.5"
-          value={edited}
-          onChange={({ target }) => {
-            setEdited(target.value);
-            setCopied('');
-          }}
-        />
-      </div>
+      <TextArea
+        label="Message"
+        rows={7}
+        value={edited}
+        onChange={({ target }) => {
+          setEdited(target.value);
+          setCopied('');
+        }}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <a
           href={whatsappLink(order, edited)}

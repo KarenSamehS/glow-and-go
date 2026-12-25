@@ -2,7 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import type { OrderStatus } from '../generated/prisma/enums';
 
-/** From "ordered" on, the batch says which SHEIN order the items came in. */
+/** From "ordered" on, the batch says when the items were bought. */
 const CAN_CHANGE_BATCH: OrderStatus[] = ['requested', 'quoted', 'deposit_paid'];
 
 /**
@@ -37,11 +37,11 @@ export async function assignBatch(
       `The batch can change only before the order is placed with SHEIN: ${numbers}.`,
     );
   }
-  // A SHEIN order's items stay in its batch, or their costs would be lost.
+  // What was paid was at the rate of this batch, so it cannot move to another.
   const bought = await tx.order.findMany({
     where: {
       id: { in: orders.filter((o) => o.batchId !== batchId).map((o) => o.id) },
-      items: { some: { sheinOrderId: { not: null } } },
+      items: { some: { paidAed: { not: null } } },
     },
     select: { orderNumber: true },
     orderBy: { id: 'asc' },
@@ -49,7 +49,7 @@ export async function assignBatch(
   if (bought.length > 0) {
     const numbers = bought.map(({ orderNumber }) => orderNumber).join(', ');
     throw new ConflictException(
-      `Take the items out of their SHEIN order first: ${numbers}.`,
+      `Empty what you paid for their items first: ${numbers}.`,
     );
   }
   await tx.order.updateMany({

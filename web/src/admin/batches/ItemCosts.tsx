@@ -2,32 +2,22 @@ import { useForm } from 'react-hook-form';
 import { formatEgp } from '../../common/format.ts';
 import { readNumber, toTyped } from '../../common/read-number.ts';
 import { Field, FieldError } from '../../layout/Field.tsx';
-import {
-  card,
-  cardTitle,
-  mainButton,
-  textButton,
-} from '../../layout/styles.ts';
+import { card, cardTitle, mainButton } from '../../layout/styles.ts';
 import { AmountRow } from '../../track/AmountRow.tsx';
-import { ConfirmButton } from '../parts/ConfirmButton.tsx';
 import { Problem } from '../parts/Problem.tsx';
 import { useChange } from '../queries.ts';
 import { BatchItemName } from './BatchItemName.tsx';
 import {
   type BatchItem,
-  changeSheinOrder,
-  deleteSheinOrder,
-  saveSheinItems,
-  type SheinOrder,
-  type SheinOrderDetails,
-  takeSheinItemOut,
+  type BatchProfit,
+  type CostsChange,
+  saveCosts,
 } from './batches-api.ts';
 
 const MAX_RATE = 100;
 const MAX_PAID_AED = 989999.01;
 
 interface CostValues {
-  reference: string;
   rate: string;
   /** By item, as "i12", so that ids are not taken for places in a list. */
   paid: Record<string, string>;
@@ -39,53 +29,43 @@ const readPaid = (typed: string) =>
   readNumber(typed, { max: MAX_PAID_AED, decimals: 2, allowZero: true });
 
 const row =
-  'grid gap-x-3.5 gap-y-1.5 grid-cols-2 sm:grid-cols-[minmax(0,1fr)_110px_120px]';
+  'grid gap-x-3.5 gap-y-1.5 grid-cols-3 sm:grid-cols-[minmax(0,1fr)_100px_110px_110px]';
 
-/** One order placed with SHEIN: what is in it and what it cost. */
-export function SheinOrderCard({
+/** Everything to buy in the batch: its link, the price told and the cost. */
+export function ItemCosts({
   batchId,
-  sheinOrder,
-  name,
+  profit,
 }: {
   batchId: number;
-  sheinOrder: SheinOrder;
-  name: string;
+  profit: BatchProfit;
 }) {
-  const { items } = sheinOrder;
+  const { items } = profit;
   const { register, handleSubmit, reset, formState } = useForm<CostValues>({
-    values: toValues(sheinOrder),
+    values: toValues(profit),
     // Saving another part of the page must not undo what is typed here.
     resetOptions: { keepDirtyValues: true },
   });
-  const { errors, isDirty } = formState;
+  const { errors, isDirty, dirtyFields } = formState;
 
   const saving = useChange(async (typed: CostValues) => {
-    const change = toDetails(sheinOrder, typed);
-    if (Object.keys(change).length > 0) {
-      await changeSheinOrder(batchId, sheinOrder.id, change);
-    }
     const paid = items
-      .map(({ id, paidAed }) => ({
-        id,
-        before: paidAed,
-        paidAed: readPaid(typed.paid[`i${id}`] ?? ''),
-      }))
-      .filter(({ before, paidAed }) => !isSameNumber(before, paidAed));
-    if (paid.length > 0) {
-      await saveSheinItems(
-        batchId,
-        sheinOrder.id,
-        paid.map(({ id, paidAed }) => ({ id, paidAed })),
-      );
-    }
+      .filter(({ id }) => dirtyFields.paid?.[`i${id}`])
+      .map(({ id }) => ({ id, paidAed: readPaid(typed.paid[`i${id}`]) }));
+    const change: CostsChange = {
+      ...(dirtyFields.rate && { aedToEgp: readRate(typed.rate) }),
+      ...(paid.length > 0 && { items: paid }),
+    };
+    await saveCosts(batchId, change);
     // Now it is saved, so it is no longer "typed but not saved".
     reset(typed);
   });
-  const deleting = useChange(() => deleteSheinOrder(batchId, sheinOrder.id));
 
   return (
-    <section aria-label={name} className={`${card} border-line bg-paper`}>
-      <h2 className={`${cardTitle} wrap-anywhere`}>{name}</h2>
+    <section aria-label="Items" className={`${card} border-line bg-paper`}>
+      <h2 className={cardTitle}>Items</h2>
+      {items.length === 0 && (
+        <p>An order’s items show here once its deposit is paid.</p>
+      )}
       <form
         noValidate
         onSubmit={(event) => {
@@ -96,7 +76,7 @@ export function SheinOrderCard({
         }}
       >
         <fieldset disabled={saving.isPending} className="grid gap-4">
-          <div className="grid grid-cols-2 items-start gap-3.5">
+          <div className="max-w-64">
             <Field
               label="1 AED cost you, in EGP"
               placeholder="Today's rate"
@@ -110,16 +90,8 @@ export function SheinOrderCard({
                   'Type a rate such as 14.25',
               })}
             />
-            <Field
-              label="Name or SHEIN number"
-              autoComplete="off"
-              maxLength={100}
-              {...register('reference')}
-            />
           </div>
-          {items.length === 0 ? (
-            <p>Nothing is in this SHEIN order yet.</p>
-          ) : (
+          {items.length > 0 && (
             <div>
               <div
                 aria-hidden="true"
@@ -127,16 +99,18 @@ export function SheinOrderCard({
               >
                 <span>Item</span>
                 <span className="text-right">Told customer</span>
-                <span>Paid, in AED</span>
+                <span>You paid, AED</span>
+                <span className="text-right">You paid, EGP</span>
               </div>
               <ul>
                 {items.map((item, index) => (
                   <ItemCost
                     key={item.id}
-                    batchId={batchId}
-                    sheinOrderId={sheinOrder.id}
                     item={item}
                     number={index + 1}
+                    isChanged={
+                      !!dirtyFields.rate || !!dirtyFields.paid?.[`i${item.id}`]
+                    }
                     error={errors.paid?.[`i${item.id}`]?.message}
                     input={register(`paid.i${item.id}`, {
                       validate: (typed) =>
@@ -150,14 +124,14 @@ export function SheinOrderCard({
               <dl className="border-t-2 border-burgundy pt-2">
                 <AmountRow
                   label="Told customers"
-                  amount={formatEgp(sheinOrder.toldEgp)}
+                  amount={formatEgp(profit.toldEgp)}
                 />
                 <AmountRow
-                  label="Paid to SHEIN"
-                  amount={`${toTyped(sheinOrder.paidAed)} AED${
-                    sheinOrder.paidEgp === null
+                  label="You paid SHEIN"
+                  amount={`${toTyped(profit.paidAed)} AED${
+                    profit.paidEgp === null
                       ? ''
-                      : ` = ${formatEgp(sheinOrder.paidEgp)}`
+                      : ` = ${formatEgp(profit.paidEgp)}`
                   }`}
                 />
               </dl>
@@ -169,49 +143,36 @@ export function SheinOrderCard({
               Save
             </button>
             {isDirty && !saving.isPending && (
-              <span className="text-sm font-semibold">Not saved yet</span>
+              <span className="text-sm font-semibold">
+                Not saved yet. The EGP you paid and the profit change when you
+                save.
+              </span>
             )}
           </div>
         </fieldset>
       </form>
-      {items.length === 0 && (
-        <div>
-          <ConfirmButton
-            label="Delete this SHEIN order"
-            question="Delete this SHEIN order?"
-            confirm="Yes, delete it"
-            disabled={deleting.isPending}
-            onConfirm={() => deleting.mutate()}
-          />
-        </div>
-      )}
-      <Problem error={deleting.error} />
     </section>
   );
 }
 
 function ItemCost({
-  batchId,
-  sheinOrderId,
   item,
   number,
+  isChanged,
   error,
   input,
 }: {
-  batchId: number;
-  sheinOrderId: number;
   item: BatchItem;
   number: number;
+  /** Then the saved amount in EGP is not the right one any more. */
+  isChanged: boolean;
   error?: string;
   input: object;
 }) {
-  const takingOut = useChange(() =>
-    takeSheinItemOut(batchId, sheinOrderId, item.id),
-  );
   const errorId = `paid-error-${item.id}`;
   return (
     <li className={`${row} border-t-[1.5px] border-line py-3`}>
-      <div className="col-span-2 sm:col-span-1">
+      <div className="col-span-3 sm:col-span-1">
         <BatchItemName item={item} number={number} />
       </div>
       <div className="font-semibold tabular-nums sm:text-right">
@@ -222,7 +183,7 @@ function ItemCost({
       </div>
       <div>
         <p aria-hidden="true" className="text-sm text-quiet sm:hidden">
-          Paid, in AED
+          Paid, AED
         </p>
         <input
           aria-label={`Paid for ${item.description ?? `Item ${number}`}, in AED`}
@@ -238,45 +199,21 @@ function ItemCost({
           <p className="text-sm text-quiet">for all pieces</p>
         )}
       </div>
-      <div className="col-span-2 sm:col-span-3">
-        <button
-          type="button"
-          className={textButton}
-          disabled={takingOut.isPending}
-          onClick={() => takingOut.mutate()}
-        >
-          Take out of this SHEIN order
-        </button>
-        <Problem error={takingOut.error} />
+      <div className="text-right font-semibold tabular-nums">
+        <p className="text-sm font-normal text-quiet sm:hidden">Paid, EGP</p>
+        <span>
+          {item.paidEgp === null || isChanged ? '–' : formatEgp(item.paidEgp)}
+        </span>
       </div>
     </li>
   );
 }
 
-function toValues({ reference, aedToEgp, items }: SheinOrder): CostValues {
+function toValues({ aedToEgp, items }: BatchProfit): CostValues {
   return {
-    reference: reference ?? '',
     rate: aedToEgp ?? '',
     paid: Object.fromEntries(
       items.map(({ id, paidAed }) => [`i${id}`, toTyped(paidAed ?? '')]),
     ),
   };
-}
-
-/** The rate and the name, if they are different now. */
-function toDetails(
-  before: SheinOrder,
-  typed: CostValues,
-): Partial<SheinOrderDetails> {
-  const rate = readRate(typed.rate);
-  const reference = typed.reference.trim() || null;
-  return {
-    ...(!isSameNumber(before.aedToEgp, rate) && { aedToEgp: rate }),
-    ...(reference !== before.reference && { reference }),
-  };
-}
-
-/** "80" and "80.00" are the same amount. Nothing and "0" are not. */
-function isSameNumber(a: string | null, b: string | null): boolean {
-  return a === null || b === null ? a === b : Number(a) === Number(b);
 }

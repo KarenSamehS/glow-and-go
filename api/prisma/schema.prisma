@@ -129,30 +129,14 @@ model Batch {
   orderDate DateTime    @map("order_date") @db.Date
   status    BatchStatus @default(open)
   notes     String?
+  /// What 1 AED cost Karen. Not the rate customers are priced at, which is in
+  /// exchange_rates. Empty until Karen types it.
+  aedToEgp  Decimal?    @map("aed_to_egp") @db.Decimal(10, 4)
 
   orders        Order[]
-  sheinOrders   SheinOrder[]
   weightCharges WeightCharge[]
 
   @@map("batches")
-}
-
-/// One purchase from SHEIN. Karen splits a batch into as many as she likes.
-model SheinOrder {
-  id        Int      @id @default(autoincrement())
-  batchId   Int      @map("batch_id")
-  /// SHEIN's own order number, or any name that helps Karen find it.
-  reference String?
-  /// What 1 AED cost Karen that day. Not the rate customers are priced at,
-  /// which is in exchange_rates. Empty until Karen types it.
-  aedToEgp  Decimal? @map("aed_to_egp") @db.Decimal(10, 4)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  batch Batch       @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  items OrderItem[]
-
-  @@index([batchId])
-  @@map("shein_orders")
 }
 
 /// What Karen paid for the weight of a whole batch. A batch can have several.
@@ -275,17 +259,12 @@ model OrderItem {
   removedQuantity   Int            @default(0) @map("removed_quantity")
   removedReason     RemovedReason? @map("removed_reason")
 
-  /// The SHEIN order it was bought in. That must be in the same batch as the
-  /// customer's order; the API checks this.
-  sheinOrderId Int?     @map("shein_order_id")
   /// What Karen paid SHEIN for all the pieces together. Customers never see it.
-  paidAed      Decimal? @map("paid_aed") @db.Decimal(12, 2)
+  paidAed Decimal? @map("paid_aed") @db.Decimal(12, 2)
 
-  order      Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  sheinOrder SheinOrder? @relation(fields: [sheinOrderId], references: [id], onDelete: Restrict)
-  refunds    Refund[]
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refunds Refund[]
 
-  @@index([sheinOrderId])
   @@map("order_items")
 }
 

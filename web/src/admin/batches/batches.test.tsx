@@ -1,14 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openDashboard, pricedOrder, Refusal } from '../test-dashboard.tsx';
+import { openDashboard, pricedOrder } from '../test-dashboard.tsx';
 import type { Batch, BatchItem, BatchProfit } from './batches-api.ts';
 
 const BATCHES = 'GET /admin/batches';
 const PROFIT = 'GET /admin/batches/3/profit';
 const IN_BATCH = 'GET /admin/orders?batch=3&status=deposit_paid';
 const NO_BATCH = 'GET /admin/orders?need=batch';
-const ITEMS = 'POST /admin/batches/3/shein-orders/7/items';
+const COSTS = 'PATCH /admin/batches/3/costs';
 
 const january: Batch = {
   id: 3,
@@ -32,6 +32,7 @@ const dress: BatchItem = {
   removedReason: null,
   toldEgp: '2640.00',
   paidAed: '140.00',
+  paidEgp: '1960.00',
 };
 const bag: BatchItem = {
   ...dress,
@@ -45,22 +46,13 @@ const bag: BatchItem = {
   quantity: 1,
   toldEgp: '990.00',
   paidAed: null,
+  paidEgp: null,
 };
-/** The dress is bought. The bag is not. */
+/** The dress has a paid price. The bag does not. */
 const profit: BatchProfit = {
   batch: { id: 3, name: 'January' },
-  sheinOrders: [
-    {
-      id: 7,
-      reference: 'First',
-      aedToEgp: '14',
-      items: [dress],
-      toldEgp: '2640.00',
-      paidAed: '140.00',
-      paidEgp: '1960.00',
-    },
-  ],
-  itemsWithoutSheinOrder: [bag],
+  aedToEgp: '14',
+  items: [dress, bag],
   weightCharges: [
     {
       id: 1,
@@ -70,11 +62,12 @@ const profit: BatchProfit = {
     },
   ],
   toldEgp: '3630.00',
+  paidAed: '140.00',
   paidEgp: '1960.00',
   weightEgp: '300.00',
   profitEgp: '1370.00',
   isFinal: false,
-  missing: { itemsWithoutSheinOrder: 1, paidPrices: 0, rates: 0 },
+  missing: { paidPrices: 1, rate: false },
 };
 const orders = (...orders: unknown[]) => ({
   orders,
@@ -87,7 +80,6 @@ const open = (answers: Record<string, unknown> = {}) =>
     [BATCHES]: [january],
     [PROFIT]: profit,
     [IN_BATCH]: orders(),
-    [NO_BATCH]: orders(),
     ...answers,
   });
 const region = async (name: string) =>
@@ -102,7 +94,7 @@ describe('A batch and its profit', () => {
     expect(sum.getByText('− 300 EGP')).toBeVisible();
     expect(sum.getByText('1,370 EGP')).toBeVisible();
     expect(sum.getByText('Profit so far')).toBeVisible();
-    expect(sum.getByText(/1 item is not in a SHEIN order/)).toBeVisible();
+    expect(sum.getByText(/1 item has no AED price/)).toBeVisible();
   });
 
   it('calls a loss a loss', async () => {
@@ -112,57 +104,64 @@ describe('A batch and its profit', () => {
     expect(sum.getByText('50 EGP')).toBeVisible();
   });
 
-  it('links every item to SHEIN, or to the cart it is in', async () => {
+  it('asks for the rate while there is none', async () => {
+    open({
+      [PROFIT]: {
+        ...profit,
+        aedToEgp: null,
+        items: [{ ...dress, paidEgp: null }],
+        paidEgp: null,
+        missing: { paidPrices: 0, rate: true },
+      },
+    });
+    const sum = await region('Profit');
+    expect(sum.getByText('Not known yet')).toBeVisible();
+    expect(sum.getByText(/rate is not typed yet/)).toBeVisible();
+  });
+
+  it('shows each item with its link, and what was told and paid', async () => {
     open();
-    const bought = await region('First');
-    expect(bought.getByRole('link', { name: /on SHEIN/ })).toHaveAttribute(
-      'href',
-      dress.sheinUrl,
-    );
-    expect(bought.getByText('2,640 EGP', { selector: 'span' })).toBeVisible();
-    const toBuy = await region('Still to buy');
-    expect(toBuy.getByRole('link', { name: /Brown bag/ })).toHaveAttribute(
-      'href',
-      bag.cartUrl,
-    );
+    const items = await region('Items');
+    const [first, second] = items.getAllByRole('listitem');
+    expect(
+      within(first).getByRole('link', { name: /on SHEIN/ }),
+    ).toHaveAttribute('href', dress.sheinUrl);
+    expect(within(first).getByText('2,640 EGP')).toBeVisible();
+    expect(within(first).getByText('1,960 EGP')).toBeVisible();
+    // An item of a cart without its own link opens the cart.
+    expect(
+      within(second).getByRole('link', { name: /Brown bag/ }),
+    ).toHaveAttribute('href', bag.cartUrl);
+    expect(within(second).queryByText(/1,960/)).not.toBeInTheDocument();
+    expect(items.getByText('140 AED = 1,960 EGP')).toBeVisible();
   });
 
   it('saves the rate and only the paid prices that changed', async () => {
-    const { changes } = open({
-      [PROFIT]: {
-        ...profit,
-        sheinOrders: [
-          {
-            ...profit.sheinOrders[0],
-            items: [dress, { ...bag, paidAed: null }],
-          },
-        ],
-        itemsWithoutSheinOrder: [],
-      },
-      'PATCH /admin/batches/3/shein-orders/7': {},
-      [ITEMS]: {},
-    });
-    const card = await region('First');
+    const { changes } = open({ [COSTS]: {} });
+    const card = await region('Items');
     const save = card.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     const rate = card.getByLabelText('1 AED cost you, in EGP');
-    await userEvent.clear(rate);
-    await userEvent.type(rate, '14.25');
     await userEvent.type(
       card.getByLabelText('Paid for Brown bag, in AED'),
       '60',
     );
+    // This amount was worked out at the old rate, so it goes once that changes.
+    expect(card.getByText('1,960 EGP')).toBeVisible();
+    await userEvent.clear(rate);
+    await userEvent.type(rate, '14.25');
+    expect(card.queryByText('1,960 EGP')).not.toBeInTheDocument();
     await userEvent.click(save);
-    await waitFor(() => expect(changes).toHaveLength(2));
-    expect(changes.map(({ body }) => body)).toEqual([
-      { aedToEgp: '14.25' },
-      { items: [{ id: 12, paidAed: '60' }] },
-    ]);
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({
+      aedToEgp: '14.25',
+      items: [{ id: 12, paidAed: '60' }],
+    });
   });
 
   it('empties a paid price that is cleared, and refuses a wrong one', async () => {
-    const { changes } = open({ [ITEMS]: {} });
-    const card = await region('First');
+    const { changes } = open({ [COSTS]: {} });
+    const card = await region('Items');
     const paid = card.getByLabelText('Paid for Item 1, in AED');
     expect(paid).toHaveValue('140');
     await userEvent.clear(paid);
@@ -178,7 +177,7 @@ describe('A batch and its profit', () => {
 
   it('keeps what is typed when another part of the batch is saved', async () => {
     open({ 'DELETE /admin/batches/3/weight-charges/1': profit });
-    const card = await region('First');
+    const card = await region('Items');
     const paid = card.getByLabelText('Paid for Item 1, in AED');
     await userEvent.clear(paid);
     await userEvent.type(paid, '150');
@@ -195,28 +194,27 @@ describe('A batch and its profit', () => {
     expect(paid).toHaveValue('150');
   });
 
-  it('puts chosen items in a new SHEIN order', async () => {
+  it('writes, changes and empties the notes', async () => {
     const { changes } = open({
-      'POST /admin/batches/3/shein-orders': {
-        ...profit,
-        sheinOrders: [
-          ...profit.sheinOrders,
-          { ...profit.sheinOrders[0], id: 8, items: [] },
-        ],
-      },
-      'POST /admin/batches/3/shein-orders/8/items': {},
+      [BATCHES]: [{ ...january, notes: 'Call SHEIN' }],
+      'PATCH /admin/batches/3': {},
     });
-    const toBuy = await region('Still to buy');
-    const put = toBuy.getByRole('button', { name: /Put/ });
-    expect(put).toBeDisabled();
-    await userEvent.click(toBuy.getByRole('checkbox', { name: /Brown bag/ }));
-    await userEvent.selectOptions(toBuy.getByLabelText('SHEIN order'), 'new');
-    await userEvent.click(put);
+    const card = await region('Notes');
+    const notes = card.getByLabelText('Only you see these');
+    const save = card.getByRole('button', { name: 'Save notes' });
+    expect(notes).toHaveValue('Call SHEIN');
+    expect(save).toBeDisabled();
+    await userEvent.type(notes, '{enter}Two boxes');
+    await userEvent.click(save);
+    await waitFor(() => expect(changes).toHaveLength(1));
+    await userEvent.clear(notes);
+    await userEvent.type(notes, ' ');
+    await userEvent.click(save);
     await waitFor(() => expect(changes).toHaveLength(2));
-    expect(changes[1]).toMatchObject({
-      request: 'POST /admin/batches/3/shein-orders/8/items',
-      body: { items: [{ id: 12 }] },
-    });
+    expect(changes.map(({ body }) => body)).toEqual([
+      { notes: 'Call SHEIN\nTwo boxes' },
+      { notes: null },
+    ]);
   });
 
   it('adds weight charges one after another', async () => {
@@ -237,39 +235,19 @@ describe('A batch and its profit', () => {
     ]);
   });
 
-  it('marks orders as ordered only once all their items are bought', async () => {
+  it('marks the paid orders of the batch as ordered', async () => {
     const { changes } = open({
       [IN_BATCH]: orders(
         pricedOrder({ status: 'deposit_paid', batch: profit.batch }),
-        pricedOrder({
-          id: 2,
-          contactName: 'Nour',
-          orderNumber: 'GG-222222',
-          status: 'deposit_paid',
-          batch: profit.batch,
-        }),
       ),
       'POST /admin/orders/1/status': {},
     });
-    const ready = await region('Bought, not marked yet');
-    expect(ready.getByText(/Mariam/)).toBeVisible();
-    expect(ready.queryByText(/Nour/)).not.toBeInTheDocument();
-    await userEvent.click(ready.getByRole('button', { name: /Mark ordered/ }));
+    const waiting = await region('To order from SHEIN');
+    await userEvent.click(
+      waiting.getByRole('button', { name: /Mark ordered/ }),
+    );
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toEqual({ status: 'ordered' });
-  });
-
-  it('offers paid orders without a batch, but only while it is open', async () => {
-    const answers: Record<string, unknown> = {
-      [NO_BATCH]: orders(pricedOrder({ status: 'deposit_paid' })),
-      'POST /admin/batches/3/orders': {},
-      'PATCH /admin/batches/3': {},
-    };
-    const { changes } = open(answers);
-    const free = await region('Paid, but in no batch');
-    await userEvent.click(free.getByRole('button', { name: /Add/ }));
-    await waitFor(() => expect(changes).toHaveLength(1));
-    expect(changes[0].body).toEqual({ orderIds: [1] });
   });
 
   it('changes the batch’s status', async () => {
@@ -284,23 +262,6 @@ describe('A batch and its profit', () => {
       name: 'January',
       status: 'ordered',
     });
-  });
-
-  it('says why a SHEIN order cannot be deleted', async () => {
-    open({
-      'DELETE /admin/batches/3/shein-orders/7': new Refusal(
-        409,
-        'Take its items out first.',
-      ),
-      [PROFIT]: {
-        ...profit,
-        sheinOrders: [{ ...profit.sheinOrders[0], items: [] }],
-      },
-    });
-    const card = await region('First');
-    await userEvent.click(card.getByRole('button', { name: /Delete/ }));
-    await userEvent.click(card.getByRole('button', { name: 'Yes, delete it' }));
-    expect(await card.findByText('Take its items out first.')).toBeVisible();
   });
 });
 
@@ -327,5 +288,29 @@ describe('The list of batches', () => {
       name: 'February',
       orderDate: '2027-02-10',
     });
+  });
+
+  it('asks for the next batch while paid orders wait for one', async () => {
+    openDashboard('/admin/batches', {
+      [BATCHES]: [],
+      [NO_BATCH]: orders(pricedOrder({ status: 'deposit_paid' })),
+    });
+    const waiting = await region('Waiting for a batch');
+    expect(waiting.getByText(/Make the next batch/)).toBeVisible();
+    expect(waiting.getByRole('link', { name: /GG-7K4M2Q/ })).toHaveAttribute(
+      'href',
+      '/admin/orders/1',
+    );
+  });
+
+  it('says nothing about waiting when every order has a batch', async () => {
+    openDashboard('/admin/batches', {
+      [BATCHES]: [january],
+      [NO_BATCH]: orders(),
+    });
+    await screen.findByRole('link', { name: /January/ });
+    expect(
+      screen.queryByRole('region', { name: 'Waiting for a batch' }),
+    ).not.toBeInTheDocument();
   });
 });

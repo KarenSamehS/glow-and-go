@@ -1,137 +1,107 @@
 import { Decimal } from '../common/money';
 import { batchProfit, type CostedItem } from './batch-profit';
 
-const item = (
-  sheinOrderId: number | null,
-  toldEgp: string,
-  paidAed: string | null,
-  wasBought = true,
-): CostedItem => ({
-  sheinOrderId,
+const item = (toldEgp: string, paidAed: string | null): CostedItem => ({
   toldEgp: new Decimal(toldEgp),
   paidAed: paidAed === null ? null : new Decimal(paidAed),
-  wasBought,
 });
-const sheinOrder = (id: number, aedToEgp: string | null) => ({
-  id,
-  aedToEgp: aedToEgp === null ? null : new Decimal(aedToEgp),
-});
+const rate = new Decimal('14');
 const egp = (...amounts: string[]) => amounts.map((x) => new Decimal(x));
 /** Decimals as text, so a failing test is easy to read. */
 const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-const DONE = { itemsWithoutSheinOrder: 0, paidPrices: 0, rates: 0 };
-
 describe('batchProfit', () => {
   it('works out the example agreed with Karen', () => {
     const profit = batchProfit({
-      items: [item(1, '1650', '80'), item(1, '2500', '120')],
-      sheinOrders: [sheinOrder(1, '14')],
+      items: [item('1650', '80'), item('2500', '120')],
+      aedToEgp: rate,
       weightChargesEgp: egp('300'),
     });
     expect(plain(profit)).toEqual({
-      sheinOrders: [
-        { id: 1, toldEgp: '4150', paidAed: '200', paidEgp: '2800' },
-      ],
+      itemsPaidEgp: ['1120', '1680'],
       toldEgp: '4150',
+      paidAed: '200',
       paidEgp: '2800',
       weightEgp: '300',
       profitEgp: '1050',
-      missing: DONE,
+      missing: { paidPrices: 0, rate: false },
       isFinal: true,
     });
   });
 
-  it('uses each SHEIN order’s own rate and adds up every weight charge', () => {
+  it('adds up every weight charge', () => {
     const profit = batchProfit({
-      items: [item(1, '1000', '50'), item(2, '1000', '50')],
-      sheinOrders: [sheinOrder(1, '14'), sheinOrder(2, '14.5')],
+      items: [item('1000', '50')],
+      aedToEgp: rate,
       weightChargesEgp: egp('100', '50.5'),
     });
     expect(plain(profit)).toMatchObject({
-      paidEgp: '1425',
       weightEgp: '150.5',
-      profitEgp: '424.5',
+      profitEgp: '149.5',
     });
   });
 
   it('can be a loss', () => {
     const { profitEgp, isFinal } = batchProfit({
-      items: [item(1, '100', '10')],
-      sheinOrders: [sheinOrder(1, '14')],
+      items: [item('100', '10')],
+      aedToEgp: rate,
       weightChargesEgp: [],
     });
     expect([profitEgp.toString(), isFinal]).toEqual(['-40', true]);
   });
 
-  it('rounds each SHEIN order to piasters, so the shown amounts add up', () => {
+  it('rounds each item to piasters, so the shown amounts add up', () => {
     const profit = batchProfit({
-      items: [item(1, '0', '0.01'), item(2, '0', '0.01')],
-      sheinOrders: [sheinOrder(1, '14.5'), sheinOrder(2, '14.5')],
+      items: [item('0', '0.01'), item('0', '0.01'), item('0', null)],
+      aedToEgp: new Decimal('14.5'),
       weightChargesEgp: [],
     });
     expect(plain(profit)).toMatchObject({
-      sheinOrders: [{ paidEgp: '0.15' }, { paidEgp: '0.15' }],
+      itemsPaidEgp: ['0.15', '0.15', null],
       paidEgp: '0.3',
     });
   });
 
-  it.each([
-    [
-      'an item is not in a SHEIN order',
-      [item(null, '100', null)],
-      '14',
-      { itemsWithoutSheinOrder: 1 },
-    ],
-    [
-      'a paid price is missing',
-      [item(1, '100', null)],
-      '14',
-      { paidPrices: 1 },
-    ],
-    ['a rate is missing', [item(1, '100', '5')], null, { rates: 1 }],
-  ])('is not final while %s', (_name, items, rate, missing) => {
+  it('has no EGP cost until the rate is typed', () => {
     const profit = batchProfit({
-      items,
-      sheinOrders: [sheinOrder(1, rate)],
+      items: [item('100', '5')],
+      aedToEgp: null,
+      weightChargesEgp: [],
+    });
+    expect(profit).toMatchObject({ itemsPaidEgp: [null], paidEgp: null });
+  });
+
+  it.each([
+    ['a paid price is missing', null, rate, { paidPrices: 1, rate: false }],
+    ['the rate is missing', '5', null, { paidPrices: 0, rate: true }],
+  ])('is not final while %s', (_name, paidAed, aedToEgp, missing) => {
+    const profit = batchProfit({
+      items: [item('100', paidAed)],
+      aedToEgp,
       weightChargesEgp: [],
     });
     expect(plain(profit)).toMatchObject({
       isFinal: false,
       profitEgp: '100',
-      missing: { ...DONE, ...missing },
+      missing,
     });
-  });
-
-  it('does not wait for the price of an item that was never bought', () => {
-    const { isFinal, missing } = batchProfit({
-      items: [
-        item(1, '100', '5'),
-        item(1, '0', null, false),
-        item(null, '0', null, false),
-        item(2, '0', null, false),
-      ],
-      sheinOrders: [sheinOrder(1, '14'), sheinOrder(2, null)],
-      weightChargesEgp: [],
-    });
-    expect([isFinal, missing]).toEqual([true, DONE]);
   });
 
   it('still counts what was paid for an item that was refunded', () => {
     const { profitEgp } = batchProfit({
-      items: [item(1, '0', '10')],
-      sheinOrders: [sheinOrder(1, '14')],
+      items: [item('0', '10')],
+      aedToEgp: rate,
       weightChargesEgp: [],
     });
     expect(profitEgp.toString()).toBe('-140');
   });
 
-  it('is not final for an empty batch', () => {
-    const { isFinal } = batchProfit({
+  it('is not final for an empty batch, and misses nothing', () => {
+    const { isFinal, missing } = batchProfit({
       items: [],
-      sheinOrders: [],
+      aedToEgp: null,
       weightChargesEgp: [],
     });
-    expect(isFinal).toBe(false);
+    expect([isFinal, missing]).toEqual([false, { paidPrices: 0, rate: false }]);
   });
 });
