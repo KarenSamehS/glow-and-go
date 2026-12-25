@@ -50,6 +50,33 @@ export class PricingService {
     return line.unitPriceEgp.add(line.heavySurchargeEgp).mul(line.quantity);
   }
 
+  /**
+   * What items cost before Karen has looked at them, with nothing extra for
+   * heavy ones.
+   */
+  suggestedItemsTotal(
+    items: {
+      originalPriceAed: string;
+      discountedPriceAed: string;
+      quantity: number;
+    }[],
+    terms: Pick<ItemPriceInput, 'discountLimitPercent' | 'aedToEgp'>,
+  ): Decimal {
+    return this.itemsTotal(
+      items.map((item) =>
+        this.lineTotal({
+          unitPriceEgp: this.itemPrice({
+            ...terms,
+            originalPriceAed: new Decimal(item.originalPriceAed),
+            discountedPriceAed: new Decimal(item.discountedPriceAed),
+          }).unitPriceEgp,
+          heavySurchargeEgp: new Decimal(0),
+          quantity: item.quantity,
+        }),
+      ),
+    );
+  }
+
   itemsTotal(lineTotalsEgp: Decimal[]): Decimal {
     return sum(lineTotalsEgp);
   }

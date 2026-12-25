@@ -23,12 +23,14 @@ const REQUESTED: TrackedOrder = {
   timeline: [{ status: 'requested', at: AT }],
   items: [
     {
+      description: null,
       sheinUrl: 'https://ar.shein.com/dress-p-1.html',
       size: 'M',
       color: 'Pink',
       quantity: 2,
       removedQuantity: 0,
       removedReason: null,
+      priceEachEgp: null,
       lineTotalEgp: null,
     },
   ],
@@ -46,7 +48,13 @@ const QUOTED: TrackedOrder = {
   ...REQUESTED,
   status: 'quoted',
   timeline: [...REQUESTED.timeline, { status: 'quoted', at: AT }],
-  items: [{ ...REQUESTED.items[0], lineTotalEgp: '2410.00' }],
+  items: [
+    {
+      ...REQUESTED.items[0],
+      priceEachEgp: '1205.00',
+      lineTotalEgp: '2410.00',
+    },
+  ],
   price: {
     itemsTotalEgp: '2410.00',
     deliveryFeeEgp: null,
@@ -194,6 +202,34 @@ describe('The order page', () => {
     expect(screen.getByText('Order received').closest('li')).toHaveAttribute(
       'aria-current',
       'step',
+    );
+  });
+
+  it('says that the items of a cart are still to come', async () => {
+    fakeApi({ ...REQUESTED, items: [] });
+    open();
+    const card = (await heading('Your items')).closest('section')!;
+    expect(card).toHaveTextContent('We got your SHEIN cart');
+  });
+
+  it('shows the name and price of each item of a cart', async () => {
+    fakeApi({
+      ...QUOTED,
+      items: [
+        { ...QUOTED.items[0], description: 'Pink dress', sheinUrl: null },
+        { ...QUOTED.items[0], description: 'Black bag' },
+      ],
+    });
+    open();
+    const [dress, bag] = within(
+      (await heading('Your items')).closest('section')!,
+    ).getAllByRole('listitem');
+    expect(dress).toHaveTextContent('Pink dress');
+    expect(dress).toHaveTextContent('2 pieces, 1,205 EGP each');
+    expect(dress).toHaveTextContent('2,410 EGP');
+    expect(within(dress).queryByRole('link')).toBeNull();
+    expect(within(bag).getByRole('link')).toHaveTextContent(
+      'Black bag on SHEIN',
     );
   });
 

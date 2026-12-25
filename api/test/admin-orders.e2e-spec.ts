@@ -135,6 +135,7 @@ describe('Admin orders (e2e)', () => {
           city: 'alexandria',
           deliveryMethod: null,
           batch: null,
+          cartUrl: null,
           estimatedItemsEgp: '3300.00',
           price: null,
           paidEgp: '0.00',

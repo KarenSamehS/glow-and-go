@@ -73,13 +73,14 @@ The exchange rate is read and set at `/api/v1/admin/exchange-rates`, after [logg
 
 ## Orders
 
-To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, then **Try it out** and **Execute**. The example is filled in. Put the order number you get, and the same phone, into `POST /api/v1/orders/track`.
+To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, then **Try it out** and **Execute**. The example is filled in, and there is a second one for a cart. Put the order number you get, and the same phone, into `POST /api/v1/orders/track`.
 
+- **A cart or single items:** the order form asks this first, then shows only the fields for that choice. A cart is one link (`cartUrl`), without sizes, colors or prices, because [the owner enters its items](#orders-sent-as-a-cart). An order has one or the other, never both.
 - **Sending twice** makes one order. Each order needs an `Idempotency-Key` header, a random UUID that the page makes when the form opens and sends again if it repeats the request. The page keeps the key and what was typed until the order is placed or the tab is closed, so a reload loses nothing. The same key returns the first order; the same key with different contents is refused with `422`. To place a second order in Swagger, change the key.
 - **Order numbers** are random, such as `GG-7K4M2Q`, without characters that look alike.
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
-- **Links** must be https links on `shein.com` or its subdomains. A link from the SHEIN app's Share button (`onelink.shein.com/…?shc=…`) was checked and is accepted. To change the list, edit `api/src/orders/is-shein-link.ts`.
-- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with their confirmed prices, and any that were taken off.
+- **Links** must be https links on `shein.com` or its subdomains. A link from the SHEIN app's Share button (`onelink.shein.com/…?shc=…`) was checked and is accepted. A shared cart and a shared product have the same kind of link, so the app cannot tell them apart. To change the list, edit `api/src/orders/is-shein-link.ts`.
+- **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with the confirmed price of each, and any that were taken off.
 - **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
@@ -126,15 +127,17 @@ The live site needs its own `JWT_SECRET`, long and random. The API does not star
 
 These steps are for the owner, so they need the [admin login](#admin-login).
 
-1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing.
-2. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
-3. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
-4. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
-5. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
+1. **Enter the items,** only if the customer [sent a cart](#orders-sent-as-a-cart).
+2. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices and the discount limit can be corrected in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing.
+3. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
+4. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, description, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
+5. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
+6. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
 
 | Move                                                | What it needs                                            |
 | --------------------------------------------------- | -------------------------------------------------------- |
 | Requested to quoted                                 | Made by confirming the price                             |
+| Quoted back to requested                            | Made by changing a cart's items before any payment       |
 | Quoted to deposit paid                              | Made by confirming payments that reach the deposit       |
 | Deposit paid to ordered                             | The order is in a batch                                  |
 | Ordered to arrived                                  | Nothing more                                             |
@@ -148,6 +151,18 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 **The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
 
 Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.
+
+### Orders sent as a cart
+
+The app does not read SHEIN's pages, so the owner opens the cart and enters what is in it.
+
+1. `GET /admin/orders` shows the cart's link in `cartUrl`. While `estimatedItemsEgp` is null, the cart still needs its items.
+2. `PUT /admin/orders/:id/cart-items` saves them: a short description, quantity and SHEIN's prices, with size, color and the item's own link if there are any. Each save replaces the whole list.
+3. From there it is like any other order. The customer sees each description with its price once the prices are confirmed.
+
+Prices cannot be confirmed while there are no items. The items can be corrected until the customer sends a payment. If the price was already confirmed, it is taken back and has to be confirmed again.
+
+The shopping list and the profit table give both links for each item. Where `sheinUrl` is null, use `cartUrl`.
 
 ### Settings
 

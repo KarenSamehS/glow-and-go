@@ -118,7 +118,12 @@ export class BatchItemDto {
   id: number;
   orderId: number;
   orderNumber: string;
+  /** What it is. Only items that were entered from a cart have one. */
+  description: string | null;
+  /** Null for an item of a cart, unless its own link was added. */
   sheinUrl: string | null;
+  /** The cart it is in, or null if the customer sent single items. */
+  cartUrl: string | null;
   size: string | null;
   color: string | null;
   /** All the pieces ordered, with the ones that were taken off. */

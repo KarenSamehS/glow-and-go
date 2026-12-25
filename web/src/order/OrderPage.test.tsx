@@ -48,9 +48,19 @@ const field = (name: string) => screen.getByLabelText(name);
 const send = () =>
   userEvent.click(screen.getByRole('button', { name: 'Place order' }));
 
+const CART_LINK =
+  'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGhIjKlM';
+const choose = (kind: 'Single items' | 'A SHEIN cart') =>
+  userEvent.click(field(kind));
+
 async function fillIn() {
+  await choose('Single items');
   await userEvent.type(field('SHEIN link'), 'https://ar.shein.com/x.html');
   await userEvent.type(field('Original price in AED'), '100');
+  await fillInDetails();
+}
+
+async function fillInDetails() {
   await userEvent.type(field('Name'), 'Test Customer');
   await userEvent.type(field('Mobile number'), '01012345678');
   await userEvent.click(field('Alexandria'));
@@ -75,9 +85,77 @@ describe('The order page', () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
+  it('asks for a cart or items first, then shows only those fields', async () => {
+    const orders = fakeApi();
+    open();
+    const question = screen.getByRole('group', {
+      name: 'What are you sending us?',
+    });
+    expect(screen.queryByLabelText('SHEIN link')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Cart link')).not.toBeInTheDocument();
+    await send();
+    await waitFor(() =>
+      expect(question).toHaveTextContent('Choose a cart or single items'),
+    );
+    expect(field('A SHEIN cart')).toHaveFocus();
+    expect(orders).toHaveLength(0);
+
+    await choose('A SHEIN cart');
+    expect(field('Cart link')).toBeVisible();
+    expect(screen.queryByLabelText('SHEIN link')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add another item' }),
+    ).not.toBeInTheDocument();
+    await choose('Single items');
+    expect(field('SHEIN link')).toBeVisible();
+    expect(screen.queryByLabelText('Cart link')).not.toBeInTheDocument();
+  });
+
+  it('sends a cart link without the items typed before', async () => {
+    const orders = fakeApi({ status: 201, body: { orderNumber: 'GG-7K4M2Q' } });
+    open();
+    // Half an item, which must not hold the cart back.
+    await choose('Single items');
+    await userEvent.type(field('SHEIN link'), 'not a link');
+    await choose('A SHEIN cart');
+    await userEvent.type(field('Cart link'), ` ${CART_LINK} `);
+    await fillInDetails();
+    await send();
+
+    expect(await screen.findByText('GG-7K4M2Q')).toBeVisible();
+    expect(orders[0].body).toEqual({
+      contactName: 'Test Customer',
+      contactPhone: '01012345678',
+      city: 'alexandria',
+      cartUrl: CART_LINK,
+    });
+  });
+
+  it('keeps the items when the customer looks at the cart choice', async () => {
+    fakeApi();
+    open();
+    await choose('Single items');
+    await userEvent.type(field('Size'), 'M');
+    await choose('A SHEIN cart');
+    await choose('Single items');
+    expect(field('Size')).toHaveValue('M');
+  });
+
+  it('refuses a cart link that is not from SHEIN', async () => {
+    const orders = fakeApi();
+    open();
+    await choose('A SHEIN cart');
+    await userEvent.type(field('Cart link'), 'https://example.com/cart');
+    await fillInDetails();
+    await send();
+    await waitFor(() => expect(field('Cart link')).toBeInvalid());
+    expect(orders).toHaveLength(0);
+  });
+
   it('shows what is missing and sends nothing', async () => {
     const orders = fakeApi();
     open();
+    await choose('Single items');
     await send();
 
     await waitFor(() => expect(field('SHEIN link')).toBeInvalid());
@@ -135,6 +213,7 @@ describe('The order page', () => {
   it('keeps the other items when one is removed', async () => {
     fakeApi();
     open();
+    await choose('Single items');
     const add = screen.getByRole('button', { name: 'Add another item' });
     await userEvent.type(field('Size'), 'first');
     await userEvent.click(add);

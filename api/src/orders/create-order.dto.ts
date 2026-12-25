@@ -10,11 +10,14 @@ import {
   Max,
   Min,
   registerDecorator,
+  ValidateBy,
+  ValidateIf,
   ValidateNested,
   type ValidationArguments,
 } from 'class-validator';
 import { IsDecimalText } from '../common/is-decimal-text';
 import { IsShortText } from '../common/is-short-text';
+import { MayBeLeftOut } from '../common/may-be-left-out';
 import { Decimal } from '../common/money';
 import { IsEgyptianMobile } from '../common/phone';
 import { City } from '../generated/prisma/enums';
@@ -50,14 +53,20 @@ export function IsNotAboveOriginalPrice(): PropertyDecorator {
     });
 }
 
-export class CreateOrderItemDto {
-  /**
-   * An https link on shein.com.
-   * @example 'https://ar.shein.com/example-dress-p-12345.html'
-   */
-  @IsSheinLink()
-  sheinUrl: string;
+/** With both, nobody could tell whether the items are also in the cart. */
+function IsInsteadOfItems(): PropertyDecorator {
+  return ValidateBy({
+    name: 'isInsteadOfItems',
+    validator: {
+      validate: (_value, args) =>
+        (args?.object as CreateOrderDto).items === undefined,
+      defaultMessage: () => 'send either cartUrl or items, not both',
+    },
+  });
+}
 
+/** What an item is ordered with, whoever types it. */
+export class ItemDetailsDto {
   /** @example 'M' */
   @IsOptional()
   @IsShortText({ max: 50 })
@@ -90,6 +99,16 @@ export class CreateOrderItemDto {
   quantity: number;
 }
 
+export class CreateOrderItemDto extends ItemDetailsDto {
+  /**
+   * An https link on shein.com.
+   * @example 'https://ar.shein.com/example-dress-p-12345.html'
+   */
+  @IsSheinLink()
+  sheinUrl: string;
+}
+
+/** Send either `cartUrl` or `items`, never both. */
 export class CreateOrderDto {
   @ApiProperty({ enum: City, enumName: 'City' })
   @IsEnum(City)
@@ -106,12 +125,26 @@ export class CreateOrderDto {
   @IsEgyptianMobile()
   contactPhone: string;
 
+  /**
+   * The link of a whole SHEIN cart, instead of items. It looks the same as the
+   * link of one item, so the customer has to say which one it is.
+   */
+  @MayBeLeftOut()
+  @IsSheinLink()
+  @IsInsteadOfItems()
+  cartUrl?: string;
+
+  /** Required without a cart link. */
+  @ValidateIf(
+    ({ cartUrl, items }: CreateOrderDto) =>
+      cartUrl === undefined || items !== undefined,
+  )
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_ITEMS)
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
-  items: CreateOrderItemDto[];
+  items?: CreateOrderItemDto[];
 }
 
 export class CreatedOrderDto {

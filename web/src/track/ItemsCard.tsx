@@ -9,12 +9,18 @@ export function ItemsCard({ order }: { order: TrackedOrder }) {
   return (
     <section className={`${card} border-line bg-paper`}>
       <h2 className={cardTitle}>Your items</h2>
-      <ul className="grid">
+      {order.items.length === 0 && (
+        <p>
+          We got your SHEIN cart. Its items will be listed here once we have
+          checked them.
+        </p>
+      )}
+      <ul className="grid empty:hidden">
         {order.items.map((item, index) => (
           <ItemRow
             key={index}
             item={item}
-            name={`Item ${index + 1}`}
+            name={item.description ?? `Item ${index + 1}`}
             hasPrice={hasPrice}
           />
         ))}
@@ -43,13 +49,17 @@ function ItemRow({
     item.size,
     item.color,
     item.quantity === 1 ? '1 piece' : `${item.quantity} pieces`,
+    item.quantity > 1 &&
+      hasPrice &&
+      item.priceEachEgp &&
+      `${formatEgp(item.priceEachEgp)} each`,
   ].filter(Boolean);
   const isGone = item.removedQuantity === item.quantity;
   const reason = item.removedReason && REASON[item.removedReason];
 
   return (
     <li className="flex justify-between gap-4 border-b border-line py-3 first:pt-0">
-      <div className="min-w-0">
+      <div className="min-w-0 wrap-anywhere">
         {item.sheinUrl ? (
           <a
             href={item.sheinUrl}

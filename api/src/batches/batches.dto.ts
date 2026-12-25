@@ -97,7 +97,12 @@ export class ShoppingListItemDto {
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
   orderStatus: OrderStatus;
 
+  /** What it is. Only items that were entered from a cart have one. */
+  description: string | null;
+  /** Null for an item of a cart, unless its own link was added. */
   sheinUrl: string | null;
+  /** The cart it is in, or null if the customer sent single items. */
+  cartUrl: string | null;
   size: string | null;
   color: string | null;
   /** Without the pieces that were taken off the order. */

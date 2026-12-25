@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AlertsService } from '../alerts/alerts.service';
-import { Decimal, formatMoney, moneyOrNull } from '../common/money';
+import { type Decimal, formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { type Order, Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
@@ -57,31 +57,25 @@ export class OrdersService {
       this.exchangeRates.getCurrent(),
       this.settings.getPricing(),
     ]);
-    const suggestedItemsEgp = this.pricing.itemsTotal(
-      order.items.map((item) =>
-        this.pricing.lineTotal({
-          unitPriceEgp: this.pricing.itemPrice({
-            originalPriceAed: new Decimal(item.originalPriceAed),
-            discountedPriceAed: new Decimal(item.discountedPriceAed),
-            discountLimitPercent,
-            aedToEgp: rate.aedToEgp,
-          }).unitPriceEgp,
-          heavySurchargeEgp: new Decimal(0),
-          quantity: item.quantity,
-        }),
-      ),
-    );
+    // A cart has no items yet, so there is nothing to suggest a price for.
+    const suggestedItemsEgp =
+      order.items &&
+      this.pricing.suggestedItemsTotal(order.items, {
+        discountLimitPercent,
+        aedToEgp: rate.aedToEgp,
+      });
     const data = {
       idempotencyKey,
       requestHash,
       contactName: order.contactName,
       contactPhone: order.contactPhone,
       city: order.city,
+      cartUrl: order.cartUrl,
       exchangeRateId: rate.id,
       discountLimitPercent,
       estimatedItemsEgp: suggestedItemsEgp,
       items: {
-        create: order.items.map((item) => ({
+        create: order.items?.map((item) => ({
           source: 'shein_link' as const,
           sheinUrl: item.sheinUrl,
           size: item.size,
@@ -127,14 +121,20 @@ export class OrdersService {
   private newOrderAlert(
     orderNumber: string,
     { items }: CreateOrderDto,
-    suggestedItemsEgp: Decimal,
+    suggestedItemsEgp?: Decimal,
   ) {
-    const pieces = items.reduce((total, item) => total + item.quantity, 0);
-    const lines = [
-      `${orderNumber} is waiting for its price.`,
-      `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}.`,
-      `Suggested price: ${formatMoney(suggestedItemsEgp)} EGP, without anything extra for heavy items.`,
-    ];
+    const lines = [`${orderNumber} is waiting for its price.`];
+    if (items && suggestedItemsEgp) {
+      const pieces = items.reduce((total, item) => total + item.quantity, 0);
+      lines.push(
+        `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}.`,
+        `Suggested price: ${formatMoney(suggestedItemsEgp)} EGP, without anything extra for heavy items.`,
+      );
+    } else {
+      lines.push(
+        'The customer sent a SHEIN cart link. Enter its items first, then confirm their prices.',
+      );
+    }
     return this.alerts.newAlert(`New order ${orderNumber}`, lines.join('\n'));
   }
 
@@ -241,12 +241,16 @@ export class OrdersService {
       })),
       // Field by field, so SHEIN's prices and the heavy marks stay out.
       items: order.items.map((item) => ({
+        description: item.description,
         sheinUrl: item.sheinUrl,
         size: item.size,
         color: item.color,
         quantity: item.quantity,
         removedQuantity: item.removedQuantity,
         removedReason: item.removedReason,
+        priceEachEgp:
+          item.unitPriceEgp &&
+          formatMoney(item.unitPriceEgp.add(item.heavySurchargeEgp)),
         lineTotalEgp: moneyOrNull(item.lineTotalEgp),
       })),
       price: confirmedPrice(order),

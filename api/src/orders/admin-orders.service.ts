@@ -170,6 +170,7 @@ export class AdminOrdersService {
       deliveredAt: order.deliveredAt,
       items: order.items.map((item) => ({
         id: item.id,
+        description: item.description,
         sheinUrl: item.sheinUrl,
         size: item.size,
         color: item.color,
@@ -219,6 +220,7 @@ export class AdminOrdersService {
       city: order.city,
       deliveryMethod: order.deliveryMethod,
       batch: order.batch,
+      cartUrl: order.cartUrl,
       estimatedItemsEgp: moneyOrNull(order.estimatedItemsEgp),
       price: confirmedPrice(order),
       paidEgp: formatMoney(amounts.paidEgp),

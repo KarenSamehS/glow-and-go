@@ -47,6 +47,7 @@ describe('Database rules (e2e)', () => {
       data: {
         orderId: order.id,
         source: 'shein_link',
+        sheinUrl: 'https://ar.shein.com/dress-p-1.html',
         quantity: 2,
         originalPriceAed: '100',
         discountedPriceAed: '50',
@@ -142,6 +143,13 @@ describe('Database rules (e2e)', () => {
       await expect(createItem({ [field]: '-0.01' })).rejects.toThrow(
         /violates check constraint/,
       );
+    });
+
+    it('needs a link or a description to say what an item is', async () => {
+      await expect(createItem({ sheinUrl: null })).rejects.toThrow(
+        /order_items_link_or_description_check/,
+      );
+      await createItem({ sheinUrl: null, description: 'Pink dress' });
     });
 
     it('refuses an item with no quantity', async () => {

@@ -7,6 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBody,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiTooManyRequestsResponse,
@@ -17,6 +18,29 @@ import { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
 import { ApiIdempotencyKey, IdempotencyKey } from './idempotency-key';
 import { OrdersService } from './orders.service';
 import { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
+
+const CUSTOMER_EXAMPLE = {
+  city: 'alexandria',
+  contactName: 'Test Customer',
+  contactPhone: '01012345678',
+};
+const ITEMS_EXAMPLE = {
+  ...CUSTOMER_EXAMPLE,
+  items: [
+    {
+      sheinUrl: 'https://ar.shein.com/example-dress-p-12345.html',
+      size: 'M',
+      color: 'Pink',
+      originalPriceAed: '100',
+      discountedPriceAed: '50',
+      quantity: 1,
+    },
+  ],
+};
+const CART_EXAMPLE = {
+  ...CUSTOMER_EXAMPLE,
+  cartUrl: 'https://onelink.shein.com/65/example-cart',
+};
 
 // The limits are per visitor address. Egyptian mobile networks can put many
 // people behind one address, so they leave room for more than one customer.
@@ -30,6 +54,14 @@ export class OrdersController {
   @Post()
   @Throttle({ default: { limit: 10, ttl: minutes(10) } })
   @ApiIdempotencyKey()
+  // Swagger would otherwise fill in both the cart and the items.
+  @ApiBody({
+    type: CreateOrderDto,
+    examples: {
+      items: { summary: 'Single items', value: ITEMS_EXAMPLE },
+      cart: { summary: 'A SHEIN cart', value: CART_EXAMPLE },
+    },
+  })
   create(
     @IdempotencyKey() idempotencyKey: string,
     @Body() body: CreateOrderDto,
