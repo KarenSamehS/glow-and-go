@@ -239,12 +239,12 @@ describe('Payments (e2e)', () => {
       const findFirst = payment.findFirst.bind(payment);
       // The first request is about to check the reference. The second one is
       // saved completely before that check runs.
-      const check = jest
-        .spyOn(payment, 'findFirst')
-        .mockImplementationOnce(((query: Parameters<typeof findFirst>[0]) =>
-          submit(order, { instapayReference })
-            .expect(201)
-            .then(() => findFirst(query))) as unknown as typeof findFirst);
+      const check = jest.spyOn(payment, 'findFirst').mockImplementationOnce(((
+        query: Parameters<typeof findFirst>[0],
+      ) =>
+        submit(order, { instapayReference })
+          .expect(201)
+          .then(() => findFirst(query))) as unknown as typeof findFirst);
       try {
         await submit(order, { instapayReference }).expect(201);
         expect(check).toHaveBeenCalledTimes(2);
