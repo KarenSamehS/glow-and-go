@@ -20,10 +20,10 @@ export function BatchOrders({ batchId }: { batchId: number }) {
   if (orders.length === 0 && !marking.error) return null;
   return (
     <section
-      aria-label="To order from SHEIN"
+      aria-label="Customer orders to buy from SHEIN"
       className={`${card} border-blush bg-blush`}
     >
-      <h2 className={cardTitle}>To order from SHEIN</h2>
+      <h2 className={cardTitle}>Customer orders to buy from SHEIN</h2>
       <ul className="grid gap-3">
         {orders.map((order) => (
           <li

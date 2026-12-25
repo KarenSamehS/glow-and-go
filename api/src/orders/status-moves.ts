@@ -32,9 +32,9 @@ export function whyCannotMove(
 ): string | null {
   switch (to) {
     case 'requested':
-      return 'An order cannot go back to requested.';
+      return 'A customer order cannot go back to requested.';
     case 'quoted':
-      return 'To quote an order, confirm the price.';
+      return 'To quote a customer order, confirm the price.';
     case 'deposit_paid':
       return 'To mark the deposit as paid, confirm the deposit payment.';
     case 'cancelled':
@@ -42,20 +42,20 @@ export function whyCannotMove(
   }
 
   if (!COMES_FROM[to]?.includes(order.status)) {
-    return `An order cannot go from ${name(order.status)} to ${name(to)}.`;
+    return `A customer order cannot go from ${name(order.status)} to ${name(to)}.`;
   }
   if (to === 'ordered' && order.batchId === null) {
-    return 'Put the order in a batch first.';
+    return 'Put the customer order in an order first.';
   }
   const goesOut = to === 'out_for_delivery' || to === 'ready_for_pickup';
   if (goesOut && order.deliveryMethod === null) {
     return 'The customer has not chosen delivery or pickup yet.';
   }
   if (to === 'out_for_delivery' && order.deliveryMethod === 'pickup') {
-    return 'This order is for pickup.';
+    return 'This customer order is for pickup.';
   }
   if (to === 'ready_for_pickup' && order.deliveryMethod === 'courier') {
-    return 'This order goes by courier.';
+    return 'This customer order goes by courier.';
   }
   if (to === 'delivered' && (!order.balanceEgp || order.balanceEgp.gt(0))) {
     return 'Confirm the whole balance first.';
@@ -71,7 +71,7 @@ function whyCannotCancel(order: OrderFacts): string | null {
     case 'ordered':
       break;
     default:
-      return `An order that is ${name(order.status)} cannot be cancelled.`;
+      return `A customer order that is ${name(order.status)} cannot be cancelled.`;
   }
   if (order.paymentInReview) {
     return 'A payment is waiting. Confirm or reject it first.';
@@ -81,7 +81,7 @@ function whyCannotCancel(order: OrderFacts): string | null {
     !order.hasConfirmedPayment;
   return isUnpaid || order.everyItemOutOfStock
     ? null
-    : 'An order that is paid can be cancelled only when every item is out of stock.';
+    : 'A customer order that is paid can be cancelled only when every item is out of stock.';
 }
 
 /** A status as people read it, such as "out for delivery". */

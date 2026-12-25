@@ -107,7 +107,7 @@ export class BatchesService {
       where: { id },
       include: WITH_COUNT,
     });
-    if (!batch) throw new NotFoundException('There is no batch with this id.');
+    if (!batch) throw new NotFoundException('This order does not exist.');
     return batch;
   }
 }

@@ -121,7 +121,7 @@ export function PriceForm({
         )}
         <Field
           label="Most discount you pass on, in %"
-          note="For this order only."
+          note="For this customer order only."
           inputMode="decimal"
           autoComplete="off"
           value={draft.discountLimit}

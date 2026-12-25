@@ -18,12 +18,12 @@ export function OrderPage() {
   const order = useQuery(oneOrder(id));
   return (
     <>
-      <title>Order | Glow &amp; Go</title>
+      <title>Customer order | Glow &amp; Go</title>
       <Link
         to="/admin"
         className="font-semibold underline underline-offset-[3px]"
       >
-        All orders
+        All customer orders
       </Link>
       <div className="mt-3">
         {/* The key empties every form when another order opens. */}
@@ -46,7 +46,7 @@ function Order({ order }: { order: AdminOrder }) {
         </Pill>
       </div>
       <p className="mt-1.5">
-        Order {order.orderNumber}, sent {formatTime(order.createdAt)}
+        Customer order {order.orderNumber}, sent {formatTime(order.createdAt)}
         {order.batch && (
           <>
             , in{' '}

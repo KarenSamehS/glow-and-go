@@ -96,7 +96,7 @@ describe('Email alerts (e2e)', () => {
     await wake();
     expect(sender.sent).toHaveLength(1);
     const [email] = sender.sent;
-    expect(email.subject).toBe(`New order ${orderNumber}`);
+    expect(email.subject).toBe(`New customer order ${orderNumber}`);
     expect(email.text).toContain('2 pieces');
     expect(email.text).toContain('2640.00 EGP');
     expect(JSON.stringify(email)).not.toMatch(/Private|1012345678/);
