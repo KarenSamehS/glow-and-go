@@ -187,10 +187,10 @@ describe('Moving an order along', () => {
       ],
       'PATCH /admin/orders/1': {},
     });
-    const choice = await screen.findByLabelText('Batch');
+    const choice = await screen.findByLabelText('Order');
     expect(choice).not.toHaveTextContent('December');
     await userEvent.selectOptions(choice, '3');
-    await userEvent.click(await button('Add to batch'));
+    await userEvent.click(await button('Add to order'));
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toEqual({ batchId: 3 });
   });
@@ -209,8 +209,8 @@ describe('Moving an order along', () => {
         'PATCH /admin/orders/1': {},
       },
     );
-    await userEvent.click(await button('Move to another batch'));
-    const choice = await screen.findByLabelText('Batch');
+    await userEvent.click(await button('Move to another order'));
+    const choice = await screen.findByLabelText('Order');
     expect(choice).not.toHaveTextContent('January');
     await userEvent.click(await button('Move it'));
     await waitFor(() => expect(changes).toHaveLength(1));
@@ -292,7 +292,7 @@ describe('Moving an order along', () => {
 
   it('asks once more before cancelling', async () => {
     const { changes } = open(newOrder(), { [PREVIEW]: preview, [STATUS]: {} });
-    await userEvent.click(await button('Cancel this order'));
+    await userEvent.click(await button('Cancel this customer order'));
     expect(changes).toHaveLength(0);
     await userEvent.click(await button('Yes, cancel it'));
     await waitFor(() => expect(changes).toHaveLength(1));
@@ -491,7 +491,7 @@ describe('The orders list', () => {
     });
     await screen.findByRole('link', { name: /Mariam/ });
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'quoted');
-    expect(await screen.findByText(/No orders/)).toBeVisible();
+    expect(await screen.findByText(/No customer orders/)).toBeVisible();
     expect(reads.at(-1)?.request).toBe(
       'GET /admin/orders?page=1&status=quoted',
     );

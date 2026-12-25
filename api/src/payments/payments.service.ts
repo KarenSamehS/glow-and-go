@@ -200,7 +200,7 @@ export class PaymentsService {
         }
         if (order.payments.some(({ status }) => status === 'pending')) {
           throw new ConflictException(
-            'Another payment on this order is waiting. Check it first.',
+            'Another payment on this customer order is waiting. Check it first.',
           );
         }
         const canReopen =
@@ -210,7 +210,7 @@ export class PaymentsService {
         if (!canReopen.includes(order.status)) {
           throw new ConflictException(
             payment.type === 'deposit'
-              ? 'A deposit can be reopened only before the order is placed with SHEIN.'
+              ? 'A deposit can be reopened only before the customer order is placed with SHEIN.'
               : 'This balance can no longer be reopened.',
           );
         }
@@ -218,7 +218,9 @@ export class PaymentsService {
         const { balanceEgp, paidEgp, refundedEgp } = this.amounts(order);
         if (payment.status === 'rejected') {
           if (!balanceEgp?.gt(0)) {
-            throw new ConflictException('This order is already paid in full.');
+            throw new ConflictException(
+              'This customer order is already paid in full.',
+            );
           }
         } else {
           const stillPaidEgp = paidEgp.sub(payment.confirmedEgp ?? 0);
@@ -264,7 +266,9 @@ export class PaymentsService {
         orderItemId !== undefined &&
         !order.items.some(({ id }) => id === orderItemId)
       ) {
-        throw new NotFoundException('There is no such item on this order.');
+        throw new NotFoundException(
+          'There is no such item on this customer order.',
+        );
       }
       if (
         order.refunds.some(

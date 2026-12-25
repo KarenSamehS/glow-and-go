@@ -97,7 +97,9 @@ export class ChangeOrdersService {
     await this.prisma.$transaction(async (tx) => {
       const order = await lockOrder(tx, id);
       if (order.cartUrl === null) {
-        throw new ConflictException('This order was not sent as a cart.');
+        throw new ConflictException(
+          'This customer order was not sent as a cart.',
+        );
       }
       checkPriceCanChange(order);
 
@@ -165,7 +167,9 @@ export class ChangeOrdersService {
         throw new ConflictException('Enter the items of the cart first.');
       }
       if (order.items.every((item) => item.removedQuantity === item.quantity)) {
-        throw new ConflictException('Every item was taken off this order.');
+        throw new ConflictException(
+          'Every item was taken off this customer order.',
+        );
       }
 
       const now = new Date();
@@ -280,13 +284,15 @@ export class ChangeOrdersService {
       const order = await lockOrder(tx, id);
       const item = order.items.find((item) => item.id === itemId);
       if (!item) {
-        throw new NotFoundException('There is no such item on this order.');
+        throw new NotFoundException(
+          'There is no such item on this customer order.',
+        );
       }
       if (!CAN_REMOVE[reason].includes(order.status)) {
         throw new ConflictException(
           reason === 'out_of_stock'
-            ? 'An item can be out of stock only before the order is delivered.'
-            : 'An item can be wrong or damaged only once the order has arrived.',
+            ? 'An item can be out of stock only before the customer order is delivered.'
+            : 'An item can be wrong or damaged only once the customer order has arrived.',
         );
       }
       if (order.payments.some(({ status }) => status === 'pending')) {
@@ -296,7 +302,7 @@ export class ChangeOrdersService {
       }
       if (removedQuantity > item.quantity) {
         throw new BadRequestException(
-          `The order has only ${item.quantity} of this item.`,
+          `The customer order has only ${item.quantity} of this item.`,
         );
       }
       if (removedQuantity < item.removedQuantity) {

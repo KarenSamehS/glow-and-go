@@ -81,13 +81,16 @@ function NextBatch({ date }: { date: string | null }) {
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-10 gap-y-4.5">
         {date ? (
           <p>
-            We order together in batches. The next one goes in on
+            We order from SHEIN for everyone together. We order next on
             <strong className="block font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-normal">
               {formatDay(date)}
             </strong>
           </p>
         ) : (
-          <p>We order together in batches. The next date will be here soon.</p>
+          <p>
+            We order from SHEIN for everyone together. The next date will be
+            here soon.
+          </p>
         )}
         <p>
           Once your order arrives in Egypt, you choose

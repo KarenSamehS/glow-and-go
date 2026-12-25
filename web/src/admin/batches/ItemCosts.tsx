@@ -64,7 +64,7 @@ export function ItemCosts({
     <section aria-label="Items" className={`${card} border-line bg-paper`}>
       <h2 className={cardTitle}>Items</h2>
       {items.length === 0 && (
-        <p>An order’s items show here once its deposit is paid.</p>
+        <p>The items of a customer order show here once its deposit is paid.</p>
       )}
       <form
         noValidate

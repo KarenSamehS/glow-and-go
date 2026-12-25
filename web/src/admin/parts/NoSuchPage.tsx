@@ -7,7 +7,7 @@ export function NoSuchPage() {
       <title>Page not found | Glow &amp; Go</title>
       <h1 className={pageTitle}>This page does not exist</h1>
       <Link to="/admin" className={`${lineButton} mt-5`}>
-        See your orders
+        See customer orders
       </Link>
     </>
   );

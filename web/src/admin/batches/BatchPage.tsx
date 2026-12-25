@@ -34,12 +34,12 @@ export function BatchPage() {
   const batches = useQuery(batchList());
   return (
     <>
-      <title>Batch | Glow &amp; Go</title>
+      <title>Order | Glow &amp; Go</title>
       <Link
         to="/admin/batches"
         className="font-semibold underline underline-offset-[3px]"
       >
-        All batches
+        All orders
       </Link>
       <div className="mt-3">
         <Loaded query={batches}>
@@ -48,7 +48,7 @@ export function BatchPage() {
             return batch ? (
               <OneBatch key={batch.id} batch={batch} />
             ) : (
-              <p>There is no such batch.</p>
+              <p>There is no such order.</p>
             );
           }}
         </Loaded>
@@ -68,8 +68,11 @@ function OneBatch({ batch }: { batch: Batch }) {
         <Pill look={look}>{label}</Pill>
       </div>
       <p className="mt-1.5">
-        SHEIN order day {formatDay(batch.orderDate)}.{' '}
-        {batch.orderCount === 1 ? '1 order' : `${batch.orderCount} orders`}.
+        You order from SHEIN on {formatDay(batch.orderDate)}.{' '}
+        {batch.orderCount === 1
+          ? '1 customer order'
+          : `${batch.orderCount} customer orders`}
+        .
       </p>
       {isEditing ? (
         <BatchForm batch={batch} onDone={() => setIsEditing(false)} />
@@ -79,7 +82,7 @@ function OneBatch({ batch }: { batch: Batch }) {
           className={textButton}
           onClick={() => setIsEditing(true)}
         >
-          Change the batch
+          Change the order
         </button>
       )}
       <div className="mt-4">
@@ -161,8 +164,8 @@ function BatchForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
         />
       </div>
       <p className="text-sm">
-        Only an open batch takes new orders. This does not change the status of
-        the orders in it.
+        Only an open order takes new customer orders. This does not change the
+        status of the customer orders in it.
       </p>
       <Problem error={saving.error} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -171,7 +174,7 @@ function BatchForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
           className={mainButton}
           disabled={saving.isPending}
         >
-          Save batch
+          Save order
         </button>
         <button type="button" className={textButton} onClick={onDone}>
           Go back
