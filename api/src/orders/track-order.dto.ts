@@ -50,8 +50,14 @@ export class TrackedOrderDto {
   /** Every status the order has had, oldest first. */
   timeline: TimelineEntryDto[];
 
-  /** The first estimate of the items, without delivery or heavy surcharges. */
-  estimatedItemsEgp: string;
+  /**
+   * The first estimate of the items, without delivery or heavy items. Null if
+   * every item is heavy.
+   */
+  estimatedItemsEgp: string | null;
+
+  /** True while a heavy item waits for its price to be set by hand. */
+  hasUnpricedItems: boolean;
 
   /** Null until the price is confirmed. */
   price: ConfirmedPriceDto | null;

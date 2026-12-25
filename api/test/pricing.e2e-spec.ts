@@ -15,6 +15,7 @@ const SETTINGS = {
 const DRESS = {
   originalPriceAed: '100',
   discountedPriceAed: '50',
+  isHeavy: false,
   quantity: 1,
 };
 const QUOTE = { items: [DRESS], city: 'alexandria', deliveryMethod: 'courier' };
@@ -59,21 +60,52 @@ describe('Quotes and exchange rates (e2e)', () => {
 
   describe('POST /quotes', () => {
     it('estimates an order to Alexandria, in EGP only', async () => {
-      const bag = {
+      const shirt = {
         originalPriceAed: '60',
         discountedPriceAed: '60.00',
+        isHeavy: false,
         quantity: 2,
       };
       // Exactly this and nothing else: no rate and no AED price.
-      await quote({ ...QUOTE, items: [DRESS, bag] }).expect(200, {
+      await quote({ ...QUOTE, items: [DRESS, shirt] }).expect(200, {
         items: [
           { unitPriceEgp: '1320.00', lineTotalEgp: '1320.00' },
           { unitPriceEgp: '990.00', lineTotalEgp: '1980.00' },
         ],
+        hasUnpricedItems: false,
         itemsTotalEgp: '3300.00',
         depositEgp: '990.00',
         deliveryOptions: [
           { maxWeightKg: null, feeEgp: '70.00', totalEgp: '3370.00' },
+        ],
+      });
+    });
+
+    const BAG = { ...DRESS, isHeavy: true, quantity: 2 };
+
+    it('gives a heavy item no price, and leaves it out of the total', async () => {
+      await quote({ ...QUOTE, items: [BAG, DRESS] }).expect(200, {
+        items: [
+          { unitPriceEgp: null, lineTotalEgp: null },
+          { unitPriceEgp: '1320.00', lineTotalEgp: '1320.00' },
+        ],
+        hasUnpricedItems: true,
+        itemsTotalEgp: '1320.00',
+        depositEgp: null,
+        deliveryOptions: [
+          { maxWeightKg: null, feeEgp: '70.00', totalEgp: '1390.00' },
+        ],
+      });
+    });
+
+    it('gives no total, not zero, when every item is heavy', async () => {
+      await quote({ ...QUOTE, items: [BAG] }).expect(200, {
+        items: [{ unitPriceEgp: null, lineTotalEgp: null }],
+        hasUnpricedItems: true,
+        itemsTotalEgp: null,
+        depositEgp: null,
+        deliveryOptions: [
+          { maxWeightKg: null, feeEgp: '70.00', totalEgp: null },
         ],
       });
     });
@@ -138,6 +170,8 @@ describe('Quotes and exchange rates (e2e)', () => {
         'a discounted price above the original',
         withItem({ discountedPriceAed: '100.01' }),
       ],
+      ['no answer to whether it is heavy', withItem({ isHeavy: undefined })],
+      ['a heavy mark sent as text', withItem({ isHeavy: 'false' })],
       ['no pieces', withItem({ quantity: 0 })],
       ['half a piece', withItem({ quantity: 1.5 })],
       ['too many pieces', withItem({ quantity: 100 })],
@@ -150,6 +184,7 @@ describe('Quotes and exchange rates (e2e)', () => {
       const item = {
         originalPriceAed: '9999.99',
         discountedPriceAed: '9999.99',
+        isHeavy: false,
         quantity: 99,
       };
       const { body } = (await quote({

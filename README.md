@@ -56,13 +56,15 @@ To get an estimate while the app is running:
 
 ```sh
 curl http://localhost:3000/api/v1/quotes -H 'Content-Type: application/json' -d '{
-  "items": [{ "originalPriceAed": "100", "discountedPriceAed": "50", "quantity": 1 }],
+  "items": [{ "originalPriceAed": "100", "discountedPriceAed": "50", "isHeavy": false, "quantity": 1 }],
   "city": "cairo",
   "deliveryMethod": "courier"
 }'
 ```
 
-Nothing is saved. The estimate leaves out heavy surcharges, and for Cairo it shows both delivery fees, because those are decided when the price is confirmed.
+Nothing is saved. For Cairo it shows both delivery fees, because the weight is judged when the price is confirmed.
+
+**Heavy items** (bags, shoes, coats, boots) get no estimate, because the owner sets their price by hand. The customer marks them with `isHeavy`. The answer then says `"hasUnpricedItems": true`, the totals cover the other items only, and there is no deposit yet. If every item is heavy, the totals are `null`, never zero.
 
 | Limit on an estimate | Value        |
 | -------------------- | ------------ |
@@ -127,7 +129,7 @@ The seed only adds what is missing. It never changes a password, a rate or a set
 | `api/prisma/seed.ts`        | The starting data                                            |
 | `api/src/generated/prisma/` | Code Prisma writes for you. Not in Git; don't edit it        |
 
-To change a table, copy `api/.env.example` to `api/.env` once. Then edit `schema.prisma` and, in `api/`, run `npm run db:migrate`. Commit the new migration with the schema. Never edit a migration that is already on `main`.
+To change a table, copy `api/.env.example` to `api/.env` once. Then edit `schema.prisma` and, in `api/`, run `npm run db:migrate` and `npx prisma generate`. Commit the new migration with the schema. Never edit a migration that is already on `main`.
 
 ## Check your code
 

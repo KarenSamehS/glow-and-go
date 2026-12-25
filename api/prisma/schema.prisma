@@ -165,8 +165,9 @@ model Order {
   batchId              Int?           @map("batch_id")
   exchangeRateId       Int            @map("exchange_rate_id")
   discountLimitPercent Decimal        @map("discount_limit_percent") @db.Decimal(5, 2)
-  /// The first estimate the customer saw.
-  estimatedItemsEgp    Decimal        @map("estimated_items_egp") @db.Decimal(12, 2)
+  /// The first estimate the customer saw. It leaves out heavy items, and is
+  /// empty if every item is heavy.
+  estimatedItemsEgp    Decimal?       @map("estimated_items_egp") @db.Decimal(12, 2)
 
   // Empty until the price is confirmed.
   itemsTotalEgp  Decimal?  @map("items_total_egp") @db.Decimal(12, 2)
@@ -206,6 +207,10 @@ model OrderItem {
   originalPriceAed   Decimal    @map("original_price_aed") @db.Decimal(12, 2)
   /// The same as the original price when there is no discount.
   discountedPriceAed Decimal    @map("discounted_price_aed") @db.Decimal(12, 2)
+
+  /// Bags, shoes, coats and so on, as marked by the customer. They get no
+  /// estimate, because Karen sets their price by hand.
+  isHeavy            Boolean    @default(false) @map("is_heavy")
 
   // Empty until the price is confirmed.
   chargedPriceAed Decimal? @map("charged_price_aed") @db.Decimal(12, 2)
