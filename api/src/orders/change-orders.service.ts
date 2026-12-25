@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { Decimal } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
-import type { Prisma } from '../generated/prisma/client';
 import type { OrderStatus, RemovedReason } from '../generated/prisma/enums';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +21,7 @@ import type {
 } from './change-order.dto';
 import { changeStatus } from './change-status';
 import { type LockedOrder, lockOrder } from './lock-order';
+import { markDepositPaid } from './mark-deposit-paid';
 import { getOrderAmounts } from './order-amounts';
 import { isQuoteExpired } from './payment-due';
 import { whyCannotMove } from './status-moves';
@@ -297,24 +297,9 @@ export class ChangeOrdersService {
           depositEgp,
         },
       });
-      await this.markDepositPaid(tx, { ...order, depositEgp }, adminId);
+      const { paidEgp } = getOrderAmounts(order, this.pricing, new Date());
+      await markDepositPaid(tx, { ...order, depositEgp, paidEgp }, adminId);
     });
-  }
-
-  /** Moves a quoted order on once confirmed payments reach its deposit. */
-  private async markDepositPaid(
-    tx: Prisma.TransactionClient,
-    order: LockedOrder,
-    adminId: number,
-  ): Promise<void> {
-    const { paidEgp } = getOrderAmounts(order, this.pricing, new Date());
-    if (
-      order.status === 'quoted' &&
-      order.depositEgp?.gt(0) &&
-      paidEgp.gte(order.depositEgp)
-    ) {
-      await changeStatus(tx, order, 'deposit_paid', { adminId });
-    }
   }
 }
 

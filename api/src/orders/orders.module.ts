@@ -13,5 +13,6 @@ import { OrdersService } from './orders.service';
   imports: [ExchangeRatesModule, PricingModule, QuotesModule, SettingsModule],
   controllers: [OrdersController, AdminOrdersController],
   providers: [OrdersService, AdminOrdersService, ChangeOrdersService],
+  exports: [AdminOrdersService],
 })
 export class OrdersModule {}

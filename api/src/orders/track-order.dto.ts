@@ -38,6 +38,13 @@ export class PaymentDueDto {
   instapayAddress: string | null;
 }
 
+export class RejectedPaymentDto {
+  @ApiProperty({ enum: PaymentType, enumName: 'PaymentType' })
+  type: PaymentType;
+  /** Why it was rejected. */
+  note: string | null;
+}
+
 export class TrackedOrderDto {
   orderNumber: string;
 
@@ -71,6 +78,9 @@ export class TrackedOrderDto {
 
   /** True while a payment that was sent is waiting to be checked. */
   paymentInReview: boolean;
+
+  /** The last payment that was sent, if it was rejected. */
+  rejectedPayment: RejectedPaymentDto | null;
 
   /** Null when there is nothing to pay now. */
   paymentDue: PaymentDueDto | null;

@@ -14,6 +14,8 @@ import {
   City,
   DeliveryMethod,
   OrderStatus,
+  PaymentStatus,
+  PaymentType,
   RemovedReason,
 } from '../generated/prisma/enums';
 import { ConfirmedPriceDto } from './track-order.dto';
@@ -160,6 +162,39 @@ export class AdminOrderHistoryDto {
   at: Date;
 }
 
+export class OrderPaymentDto {
+  id: number;
+
+  @ApiProperty({ enum: PaymentType, enumName: 'PaymentType' })
+  type: PaymentType;
+
+  @ApiProperty({ enum: PaymentStatus, enumName: 'PaymentStatus' })
+  status: PaymentStatus;
+
+  /** What was due when the customer sent it. */
+  expectedEgp: string;
+  /** What really arrived. Null unless it is confirmed. */
+  confirmedEgp: string | null;
+  instapayReference: string;
+  rejectNote: string | null;
+  submittedAt: Date;
+  /** The admin's email. Null until the payment is confirmed or rejected. */
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+}
+
+export class OrderRefundDto {
+  id: number;
+  /** The item the money was for, if it was for one. */
+  orderItemId: number | null;
+  amountEgp: string;
+  reason: string;
+  instapayReference: string;
+  /** The admin's email. */
+  refundedBy: string;
+  refundedAt: Date;
+}
+
 export class AdminOrderDto extends AdminOrderSummaryDto {
   /** Null for pickup. */
   address: string | null;
@@ -172,6 +207,8 @@ export class AdminOrderDto extends AdminOrderSummaryDto {
   deliveredAt: Date | null;
   items: AdminOrderItemDto[];
 
-  /** Oldest first. */
+  /** Oldest first, as are the refunds and the history. */
+  payments: OrderPaymentDto[];
+  refunds: OrderRefundDto[];
   history: AdminOrderHistoryDto[];
 }

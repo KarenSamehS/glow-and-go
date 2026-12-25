@@ -15,3 +15,6 @@ coverage/
 
 # Built by "prisma generate"
 api/src/generated/
+
+# Payment screenshots saved while trying the app
+.screenshots/

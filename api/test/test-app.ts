@@ -1,4 +1,6 @@
 import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'argon2';
@@ -13,12 +15,14 @@ export const ADMIN = {
   password: 'a-long-test-password',
 };
 
-/** Starts the API against one database. */
+/** Starts the API against one database, with screenshots in a folder. */
 export async function startTestApp(
   databaseUrl: string,
+  screenshotFolder = join(tmpdir(), 'glow-and-go-test-screenshots'),
 ): Promise<NestExpressApplication<Server>> {
   process.env.DATABASE_URL = databaseUrl;
   process.env.JWT_SECRET = JWT_SECRET;
+  process.env.SCREENSHOT_FOLDER = screenshotFolder;
   const module = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();

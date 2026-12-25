@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** week 6 of 10. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches and move them along to delivery. Sending and checking payments comes next. The site is still a placeholder page that checks the API is running.
+**Status:** week 6 of 10. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches, check InstaPay payments, record refunds and move orders along to delivery. The site is still a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -13,6 +13,7 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/src/pricing/`         | Every price calculation, in one place                  |
 | `api/src/orders/`          | Placing, tracking, pricing and moving orders along     |
 | `api/src/batches/`         | Batches and the SHEIN shopping list                    |
+| `api/src/payments/`        | InstaPay payments, screenshots and refunds             |
 | `api/src/auth/`            | The admin login                                        |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
@@ -84,6 +85,7 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
 - **Links** must be https links on `shein.com` or its subdomains. **This list still needs checking against real links shared from the SHEIN app.** To change it, edit `api/src/orders/is-shein-link.ts`.
 - **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address or exchange rate.
+- **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
 
 One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site must set `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
@@ -137,6 +139,29 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 **The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
 
 Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.
+
+## Payments
+
+Customers pay in the InstaPay app, then send the transaction reference and a screenshot. The owner compares it with InstaPay and confirms or rejects it. `PaymentsService` in `api/src/payments/` holds every rule.
+
+| To do this                                    | Endpoint                             |
+| --------------------------------------------- | ------------------------------------ |
+| See payments, the ones waiting first          | `GET /admin/payments`                |
+| Open the screenshot                           | `GET /admin/payments/:id/screenshot` |
+| Confirm the amount that arrived               | `POST /admin/payments/:id/confirm`   |
+| Reject it, with a note that the customer sees | `POST /admin/payments/:id/reject`    |
+| Undo a mistaken confirm or reject             | `POST /admin/payments/:id/reopen`    |
+| Record money sent back                        | `POST /admin/orders/:id/refunds`     |
+
+- **One transfer counts once.** A reference can be used again only if its payment was rejected. The database enforces this too.
+- **One payment waits at a time.** Sending the same payment twice saves it once.
+- **Part of a deposit** can be confirmed. The order then asks for the rest.
+- **Limits:** a payment is never confirmed above the balance, and a refund never goes above the money owed to the customer.
+- **Screenshots** must be JPEG, PNG or WebP images of 5 MB or less, checked by content.
+
+On your computer, screenshots are saved in a folder (`SCREENSHOT_FOLDER`). The live site needs `CLOUDINARY_URL`, because its own disk is wiped at every update. The API does not start with neither. **Cloudinary has not been tried with a real account yet**, including whether its expiring links work on the free plan.
+
+To try the whole flow while the app is running, use `.github/order-flow.sh`. It makes an order, confirms its price, pays the deposit and confirms it.
 
 ## The database
 

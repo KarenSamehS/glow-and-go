@@ -390,6 +390,7 @@ describe('Placing and tracking orders (e2e)', () => {
         refundedEgp: '0.00',
         balanceEgp: null,
         paymentInReview: false,
+        rejectedPayment: null,
         paymentDue: null,
       });
     });
