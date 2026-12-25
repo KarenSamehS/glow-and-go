@@ -92,6 +92,8 @@ jobs:
           token=$(curl -fsS http://localhost:3000/api/v1/admin/auth/login -H 'Content-Type: application/json' -d '{"email":"admin@example.com","password":"glow_local_only"}' | jq -er .accessToken)
           curl -fsS http://localhost:3000/api/v1/admin/orders -H "Authorization: Bearer $token" | jq -e '.total == 0'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/v1/admin/orders)" = 401
+      - name: One order, from request to a paid deposit
+        run: .github/order-flow.sh
       - name: The database with its starting data, and Adminer
         run: |
           docker compose exec -T postgres psql -h 127.0.0.1 -U glow -d glow_and_go -tAc "select 'seeded' from admin_users, exchange_rates, settings where key = 'deposit_percent'" | grep -x seeded

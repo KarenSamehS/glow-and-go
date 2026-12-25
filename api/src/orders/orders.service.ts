@@ -1,11 +1,6 @@
 import { createHash } from 'node:crypto';
-import {
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { formatMoney, moneyOrNull } from '../common/money';
-import { normalisePhone } from '../common/phone';
 import { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,6 +8,7 @@ import { QuotesService } from '../quotes/quotes.service';
 import { SettingsService } from '../settings/settings.service';
 import type { CreatedOrderDto, CreateOrderDto } from './create-order.dto';
 import { confirmedPrice } from './confirmed-price';
+import { findCustomerOrder } from './find-customer-order';
 import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
 import { newOrderNumber } from './order-number';
@@ -112,33 +108,10 @@ export class OrdersService {
     return { orderNumber: first.orderNumber };
   }
 
-  /**
-   * What a customer may see of an order: never the name, address or rate.
-   *
-   * The answer is the same whether the number or the phone is wrong, so it
-   * never tells a stranger that an order exists.
-   */
+  /** What a customer may see of an order: never the name, address or rate. */
   async track({ orderNumber, phone }: TrackOrderDto): Promise<TrackedOrderDto> {
-    const number = orderNumber.trim().toUpperCase();
-    const contactPhone = normalisePhone(phone);
-    const order =
-      contactPhone && /^GG-[A-Z0-9]+$/.test(number)
-        ? await this.prisma.order.findFirst({
-            where: { orderNumber: number, contactPhone },
-            include: {
-              items: { select: { isHeavy: true, unitPriceEgp: true } },
-              payments: true,
-              refunds: true,
-              statusHistory: { orderBy: { id: 'asc' } },
-            },
-          })
-        : null;
-    if (!order) {
-      throw new NotFoundException(
-        'No order was found with this order number and phone number.',
-      );
-    }
-
+    const order = await findCustomerOrder(this.prisma, orderNumber, phone);
+    const lastPayment = order.payments.at(-1);
     const { quoteExpired, paymentInReview, paidEgp, refundedEgp, balanceEgp } =
       getOrderAmounts(order, this.pricing, new Date());
     const due = getPaymentDue({
@@ -165,6 +138,10 @@ export class OrdersService {
       refundedEgp: formatMoney(refundedEgp),
       balanceEgp: moneyOrNull(balanceEgp),
       paymentInReview,
+      rejectedPayment:
+        lastPayment?.status === 'rejected'
+          ? { type: lastPayment.type, note: lastPayment.rejectNote }
+          : null,
       paymentDue: due && {
         type: due.type,
         amountEgp: formatMoney(due.amountEgp),

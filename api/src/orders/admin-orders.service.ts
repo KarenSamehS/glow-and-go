@@ -12,6 +12,7 @@ import type {
 import { confirmedPrice } from './confirmed-price';
 import { hasUnpricedItems } from './has-unpriced-items';
 import { getOrderAmounts } from './order-amounts';
+import { toOrderPayment, toOrderRefund } from './to-order-payment';
 
 const PAGE_SIZE = 20;
 
@@ -80,6 +81,14 @@ export class AdminOrdersService {
         ...SUMMARY_INCLUDE,
         exchangeRate: true,
         items: { orderBy: { id: 'asc' } },
+        payments: {
+          orderBy: { id: 'asc' },
+          include: { reviewedBy: { select: { email: true } } },
+        },
+        refunds: {
+          orderBy: { id: 'asc' },
+          include: { refundedBy: { select: { email: true } } },
+        },
         statusHistory: {
           orderBy: { id: 'asc' },
           include: { changedBy: { select: { email: true } } },
@@ -110,6 +119,8 @@ export class AdminOrdersService {
         removedQuantity: item.removedQuantity,
         removedReason: item.removedReason,
       })),
+      payments: order.payments.map(toOrderPayment),
+      refunds: order.refunds.map(toOrderRefund),
       history: order.statusHistory.map((entry) => ({
         fromStatus: entry.fromStatus,
         toStatus: entry.toStatus,
