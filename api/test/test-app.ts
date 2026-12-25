@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'argon2';
 import request from 'supertest';
+import { EmailSender } from '../src/alerts/email-sender';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
 import type { PrismaClient } from '../src/generated/prisma/client';
@@ -15,17 +16,23 @@ export const ADMIN = {
   password: 'a-long-test-password',
 };
 
-/** Starts the API against one database, with screenshots in a folder. */
+/** Starts the API against one database. It never sends real emails. */
 export async function startTestApp(
   databaseUrl: string,
-  screenshotFolder = join(tmpdir(), 'glow-and-go-test-screenshots'),
+  {
+    screenshotFolder = join(tmpdir(), 'glow-and-go-test-screenshots'),
+    emailSender = null,
+  }: { screenshotFolder?: string; emailSender?: EmailSender | null } = {},
 ): Promise<NestExpressApplication<Server>> {
   process.env.DATABASE_URL = databaseUrl;
   process.env.JWT_SECRET = JWT_SECRET;
   process.env.SCREENSHOT_FOLDER = screenshotFolder;
   const module = await Test.createTestingModule({
     imports: [AppModule],
-  }).compile();
+  })
+    .overrideProvider(EmailSender)
+    .useValue(emailSender)
+    .compile();
   const app = module.createNestApplication<NestExpressApplication<Server>>();
   configureApp(app);
   await app.init();

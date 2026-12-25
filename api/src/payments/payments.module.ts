@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AlertsModule } from '../alerts/alerts.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { AdminPaymentsController } from './admin-payments.controller';
@@ -7,7 +8,7 @@ import { PaymentsService } from './payments.service';
 import { chooseStorage, ScreenshotStorage } from './screenshot-storage';
 
 @Module({
-  imports: [OrdersModule, PricingModule],
+  imports: [AlertsModule, OrdersModule, PricingModule],
   controllers: [PaymentsController, AdminPaymentsController],
   providers: [
     PaymentsService,

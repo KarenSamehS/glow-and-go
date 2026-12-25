@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { formatMoney, moneyOrNull } from '../common/money';
+import { AlertsService } from '../alerts/alerts.service';
+import { type Decimal, formatMoney, moneyOrNull } from '../common/money';
 import { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -24,6 +25,7 @@ export class OrdersService {
     private readonly pricing: PricingService,
     private readonly quotes: QuotesService,
     private readonly settings: SettingsService,
+    private readonly alerts: AlertsService,
   ) {}
 
   /**
@@ -70,12 +72,21 @@ export class OrdersService {
 
     for (let attempt = 1; ; attempt++) {
       try {
-        // One create, so the order, its items and its history are saved
+        // One create, so the order, its items, history and alert are saved
         // together or not at all.
-        return await this.prisma.order.create({
-          data: { ...data, orderNumber: newOrderNumber() },
-          select: { orderNumber: true },
+        const orderNumber = newOrderNumber();
+        await this.prisma.order.create({
+          data: {
+            ...data,
+            orderNumber,
+            emailAlerts: {
+              create: this.newOrderAlert(orderNumber, order, itemsTotalEgp),
+            },
+          },
+          select: { id: true },
         });
+        void this.alerts.wake();
+        return { orderNumber };
       } catch (error) {
         // P2002 means a unique field is taken: the key or the order number.
         const isTaken =
@@ -87,6 +98,25 @@ export class OrdersService {
         if (attempt === ORDER_NUMBER_ATTEMPTS) throw error;
       }
     }
+  }
+
+  private newOrderAlert(
+    orderNumber: string,
+    { items }: CreateOrderDto,
+    itemsTotalEgp: Decimal | null,
+  ) {
+    const pieces = items.reduce((total, item) => total + item.quantity, 0);
+    const lines = [
+      `${orderNumber} is waiting for its price.`,
+      `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}.`,
+      itemsTotalEgp
+        ? `Estimate: ${formatMoney(itemsTotalEgp)} EGP, without delivery.`
+        : 'No estimate: every item is heavy.',
+    ];
+    if (itemsTotalEgp && items.some(({ isHeavy }) => isHeavy)) {
+      lines.push('Some items are heavy and not in the estimate.');
+    }
+    return this.alerts.newAlert(`New order ${orderNumber}`, lines.join('\n'));
   }
 
   /** The order already saved with this key, or null if there is none. */
