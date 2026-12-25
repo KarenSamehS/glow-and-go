@@ -2,7 +2,7 @@
 
 A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an order request, pay by InstaPay and follow their order; the owner manages prices, batches, payments and delivery from a dashboard.
 
-**Status:** admin login and orders list (week 5). The API can estimate a price, take an order request and show its progress, and the owner can log in to see orders and set the exchange rate. Confirming prices and payments comes next. The site is still a placeholder page that checks the API is running.
+**Status:** week 6 of 10. The API can estimate a price, take an order request and show its progress. The owner can log in, confirm prices, group orders into batches and move them along to delivery. Sending and checking payments comes next. The site is still a placeholder page that checks the API is running.
 
 ## What is in here
 
@@ -11,7 +11,8 @@ A web app for taking and tracking Glow & Go's SHEIN orders. Customers send an or
 | `api/`                     | The API: NestJS and TypeScript                         |
 | `api/prisma/`              | The database tables, migrations and starting data      |
 | `api/src/pricing/`         | Every price calculation, in one place                  |
-| `api/src/orders/`          | Placing, tracking and listing orders                   |
+| `api/src/orders/`          | Placing, tracking, pricing and moving orders along     |
+| `api/src/batches/`         | Batches and the SHEIN shopping list                    |
 | `api/src/auth/`            | The admin login                                        |
 | `web/`                     | The site: React, Vite and TypeScript                   |
 | `docker-compose.yml`       | Runs everything on your computer, including PostgreSQL |
@@ -110,6 +111,32 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/admin/aut
 To protect a new endpoint, put `@AdminOnly()` on it or its controller. A test reads every `/admin/` endpoint from Swagger and fails if one works without a login.
 
 The live site needs its own `JWT_SECRET`, long and random. The API does not start without one. Changing it makes every access token stop working.
+
+## Managing an order
+
+These steps are for the owner, so they need the [admin login](#admin-login).
+
+1. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item and the delivery fee. Heavy items need a typed price for one piece; the others are calculated. The heavy mark, SHEIN's prices, the discount limit and the delivery can be corrected in the same request. The customer then has 24 hours to pay the deposit.
+2. **Put it in a batch:** make one at `/admin/batches`, then `POST /admin/batches/:id/orders`. Only an open batch takes orders.
+3. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
+4. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
+
+| Move                                                | What it needs                                            |
+| --------------------------------------------------- | -------------------------------------------------------- |
+| Requested to quoted                                 | Made by confirming the price                             |
+| Quoted to deposit paid                              | Made by confirming payments that reach the deposit       |
+| Deposit paid to ordered                             | The order is in a batch                                  |
+| Ordered to arrived                                  | Nothing more                                             |
+| Arrived to out for delivery, or to ready for pickup | The delivery method matches                              |
+| Either one to delivered                             | The whole balance is confirmed                           |
+| Requested or quoted to cancelled                    | No confirmed payment, and none waiting                   |
+| Quoted, deposit paid or ordered to cancelled        | Every item is out of stock. Money paid is then owed back |
+
+**An item is out of stock, wrong or damaged:** `POST /admin/orders/:id/items/:itemId/remove`. The total is worked out again. A deposit that was already paid stays the same, so the difference comes off the balance.
+
+**The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
+
+Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.
 
 ## The database
 

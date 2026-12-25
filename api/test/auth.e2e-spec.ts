@@ -251,12 +251,14 @@ describe('Admin login (e2e)', () => {
         `get ${ORDERS}/{id}`,
         'get /api/v1/admin/exchange-rates',
         'post /api/v1/admin/exchange-rates',
+        `post ${ORDERS}/{id}/confirm-price`,
+        'get /api/v1/admin/batches/{id}/shopping-list',
       ]),
     );
     for (const endpoint of endpoints) {
       const [method, path] = endpoint.split(' ');
       const response = await request(app.getHttpServer())
-        [method as 'get' | 'post'](path.replace(/\{\w+\}/g, '1'))
+        [method as 'get' | 'post' | 'patch'](path.replace(/\{\w+\}/g, '1'))
         .set('X-Forwarded-For', newVisitor());
       expect([endpoint, response.status]).toEqual([endpoint, 401]);
     }
