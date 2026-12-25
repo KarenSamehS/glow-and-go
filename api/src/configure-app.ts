@@ -2,10 +2,22 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 
 /** Settings shared by the real server (main.ts) and the API tests. */
 export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', trustedProxies());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // The owner's dashboard shows payment screenshots from Cloudinary, or
+          // as data: when they are kept in a folder.
+          imgSrc: ["'self'", 'data:', 'https://*.cloudinary.com'],
+        },
+      },
+    }),
+  );
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(

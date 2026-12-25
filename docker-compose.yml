@@ -1,4 +1,4 @@
-# For local work only. The live site gets its own Dockerfile in week 9.
+# For local work only. The live site uses the Dockerfile instead.
 # Ports are open to this computer only (127.0.0.1), not to the network.
 name: glow-and-go
 

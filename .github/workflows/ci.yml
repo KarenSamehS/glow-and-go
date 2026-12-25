@@ -101,3 +101,72 @@ jobs:
           curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8080/
       - if: failure()
         run: docker compose logs
+
+  # The image the live site runs, started the way the host starts it.
+  live-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Throwaway values, used only inside this job.
+      DATABASE_URL: postgresql://glow:glow_local_only@localhost:5432/glow_and_go
+      JWT_SECRET: for_this_check_only_never_use_this_live
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: glow_local_only
+      SCREENSHOT_FOLDER: /tmp/screenshots
+      PORT: 3000
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: glow
+          POSTGRES_PASSWORD: glow_local_only
+          POSTGRES_DB: glow_and_go
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U glow -d glow_and_go"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t glow-and-go .
+      - name: Start it on an empty database, with as much memory as the free server
+        run: |
+          docker run -d --name live --network host --memory 512m \
+            -e DATABASE_URL -e JWT_SECRET -e ADMIN_EMAIL -e ADMIN_PASSWORD \
+            -e SCREENSHOT_FOLDER -e PORT glow-and-go
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health | grep '"ok"'
+      - name: The site, on any of its pages, and one of its files
+        run: |
+          page=$(curl -fsS http://localhost:3000/track)
+          grep '<div id="root">' <<< "$page"
+          script=$(grep -o '/assets/[^"]*\.js' <<< "$page" | head -1)
+          curl -fsS -o /dev/null "http://localhost:3000$script"
+      - name: One order, from request to a paid deposit
+        run: .github/order-flow.sh
+      - name: A second start, with nothing left to do
+        run: |
+          docker restart live
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health | grep '"ok"'
+          docker logs live 2>&1 | grep -c 'migrations found' | grep -x 1
+      - if: failure()
+        run: docker logs live
+
+  # Render builds the same commit from the Dockerfile and swaps it in only if it
+  # starts. Until the secret is set, this does nothing.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [api, web, compose, live-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Ask Render to deploy this commit
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo '::notice::Not deployed: the RENDER_DEPLOY_HOOK_URL secret is not set.'
+            exit 0
+          fi
+          curl -fsS -o /dev/null -X POST "$DEPLOY_HOOK&ref=$GITHUB_SHA"
