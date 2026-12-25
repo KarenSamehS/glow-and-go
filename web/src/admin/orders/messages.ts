@@ -37,7 +37,7 @@ function body(order: AdminOrder, name: string, facts: MessageFacts): string {
       return `We received your deposit for ${name}. ${
         facts.batchDate
           ? `We'll order it from SHEIN on ${formatDay(facts.batchDate)}.`
-          : 'It goes in our next SHEIN batch.'
+          : "We'll order it from SHEIN soon."
       }`;
     case 'ordered':
       return `Your ${name} is now ordered from SHEIN. We'll tell you when it arrives in Egypt.`;

@@ -135,7 +135,10 @@ export class OrdersService {
         'The customer sent a SHEIN cart link. Enter its items first, then confirm their prices.',
       );
     }
-    return this.alerts.newAlert(`New order ${orderNumber}`, lines.join('\n'));
+    return this.alerts.newAlert(
+      `New customer order ${orderNumber}`,
+      lines.join('\n'),
+    );
   }
 
   /** The order already saved with this key, or null if there is none. */
@@ -204,13 +207,13 @@ export class OrdersService {
           )
         : this.alerts.newAlert(
             `Delivery chosen for ${orderNumber}`,
-            `${orderNumber} will be delivered, for a fee of ${moneyOrNull(deliveryFeeEgp)} EGP.\nThe address is in the order.`,
+            `${orderNumber} will be delivered, for a fee of ${moneyOrNull(deliveryFeeEgp)} EGP.\nThe address is in the customer order.`,
           );
     }
     if (address !== before.address) {
       return this.alerts.newAlert(
         `New delivery address for ${orderNumber}`,
-        `The customer changed the delivery address of ${orderNumber}.\nThe new one is in the order.`,
+        `The customer changed the delivery address of ${orderNumber}.\nThe new one is in the customer order.`,
       );
     }
     return undefined;

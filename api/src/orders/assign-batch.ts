@@ -23,9 +23,10 @@ export async function assignBatch(
     // Held until the end, so the batch cannot close at the same moment.
     await tx.$queryRaw`SELECT 1 FROM batches WHERE id = ${batchId} FOR SHARE`;
     const batch = await tx.batch.findUnique({ where: { id: batchId } });
-    if (!batch) throw new NotFoundException('There is no batch with this id.');
+    if (!batch)
+      throw new NotFoundException('The order you chose does not exist.');
     if (batch.status !== 'open') {
-      throw new ConflictException('This batch is no longer open.');
+      throw new ConflictException('The order you chose is no longer open.');
     }
   }
   const fixed = orders.filter(
@@ -34,7 +35,7 @@ export async function assignBatch(
   if (fixed.length > 0) {
     const numbers = fixed.map(({ orderNumber }) => orderNumber).join(', ');
     throw new ConflictException(
-      `The batch can change only before the order is placed with SHEIN: ${numbers}.`,
+      `Customer orders can move only before they are ordered from SHEIN: ${numbers}.`,
     );
   }
   // What was paid was at the rate of this batch, so it cannot move to another.

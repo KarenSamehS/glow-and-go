@@ -7,9 +7,9 @@ import { useChange } from './queries.ts';
 import { logOut } from './session.ts';
 
 const PAGES = [
-  { to: '/admin', label: 'Orders', need: 'price' },
+  { to: '/admin', label: 'Customer orders', need: 'price' },
   { to: '/admin/payments', label: 'Payments', need: 'payment_check' },
-  { to: '/admin/batches', label: 'Batches', need: 'batch' },
+  { to: '/admin/batches', label: 'Orders', need: 'batch' },
   { to: '/admin/settings', label: 'Settings', need: null },
 ] as const;
 
@@ -27,7 +27,7 @@ export function DashboardLayout() {
   );
 
   return (
-    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:grid-cols-[216px_minmax(0,1fr)] lg:grid-rows-none">
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-none">
       <header className="bg-softpink p-2 lg:px-3.5 lg:py-6">
         <div className="lg:sticky lg:top-6">
           <Link

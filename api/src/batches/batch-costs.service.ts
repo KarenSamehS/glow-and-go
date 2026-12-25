@@ -20,8 +20,8 @@ import { batchProfit } from './batch-profit';
 /** Nothing is bought from SHEIN for an order in one of these. */
 const NOT_BOUGHT: OrderStatus[] = ['requested', 'quoted', 'cancelled'];
 
-const NO_BATCH = 'There is no batch with this id.';
-const NO_CHARGE = 'There is no such weight charge on this batch.';
+const NO_BATCH = 'This order does not exist.';
+const NO_CHARGE = 'There is no such weight charge on this order.';
 
 /** What Karen paid for each batch, and what is left as profit. */
 @Injectable()
@@ -111,7 +111,7 @@ export class BatchCostsService {
         const order = orderOf.get(item.orderId)!;
         if (order.batchId !== batchId) {
           throw new ConflictException(
-            `${order.orderNumber} is not in this batch.`,
+            `${order.orderNumber} is not in this order.`,
           );
         }
         // One that was already bought can still be corrected.

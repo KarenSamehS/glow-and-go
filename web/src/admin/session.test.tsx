@@ -10,7 +10,7 @@ describe('Logging in to the dashboard', () => {
   it('opens at once while the login still counts', async () => {
     const { reads } = openDashboard('/admin', { [LIST]: NO_ORDERS });
     expect(
-      await screen.findByRole('heading', { name: 'Orders' }),
+      await screen.findByRole('heading', { name: 'Customer orders' }),
     ).toBeVisible();
     await waitFor(() =>
       expect(reads.find(({ request }) => request === LIST)?.token).toBe(
@@ -38,7 +38,7 @@ describe('Logging in to the dashboard', () => {
     answers['POST /admin/auth/login'] = { accessToken: 'token-2' };
     await userEvent.click(logIn);
     expect(
-      await screen.findByRole('heading', { name: 'Orders' }),
+      await screen.findByRole('heading', { name: 'Customer orders' }),
     ).toBeVisible();
   });
 
@@ -49,7 +49,7 @@ describe('Logging in to the dashboard', () => {
       [LIST]: ({ token }: { token: string }) =>
         token === 'Bearer token-1' ? new Refusal(401) : NO_ORDERS,
     });
-    expect(await screen.findByText(/No orders/)).toBeVisible();
+    expect(await screen.findByText(/No customer orders/)).toBeVisible();
   });
 
   it('goes back to the login when it has ended', async () => {
@@ -82,7 +82,7 @@ describe('Logging in to the dashboard', () => {
     answers['POST /admin/auth/refresh'] = { accessToken: 'token-1' };
     await userEvent.click(again);
     expect(
-      await screen.findByRole('heading', { name: 'Orders' }),
+      await screen.findByRole('heading', { name: 'Customer orders' }),
     ).toBeVisible();
   });
 

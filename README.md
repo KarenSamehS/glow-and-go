@@ -101,14 +101,16 @@ The page tells customers the rules on cancelling and refunds before they pay. To
 
 ## The dashboard
 
+**Two kinds of order.** On the screen, an **order** is what the owner places with SHEIN, such as "Order 3", and it holds many **customer orders**. In the code, the API and the database, and in the rest of this README, these are a **batch** and an **order**.
+
 Open <http://localhost:5173/admin> and log in with the account that `docker compose up` creates. Its email and password are `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `docker-compose.yml`, and work only on your computer.
 
-| Page     | What the owner does there                                                                                |
-| -------- | -------------------------------------------------------------------------------------------------------- |
-| Orders   | Finds orders, enters a cart's items, confirms prices, moves orders along, sends refunds                  |
-| Payments | Compares each screenshot with InstaPay, then confirms or rejects it                                      |
-| Batches  | Types the rate, the AED paid, the weight charges and notes, and sees what each batch earned              |
-| Settings | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
+| Page            | What the owner does there                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| Customer orders | Finds them, enters a cart's items, confirms prices, moves orders along, sends refunds                    |
+| Payments        | Compares each screenshot with InstaPay, then confirms or rejects it                                      |
+| Orders          | Types the rate, the AED paid, the weight charges and notes, and sees what each one earned                |
+| Settings        | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
 
 - **Prices:** typing another price marks the item as heavy, because the API takes typed prices only for heavy items. The API works out every total, so the page never disagrees with what is saved.
 - **WhatsApp messages** are in `web/src/admin/orders/messages.ts`. The button opens WhatsApp with the text written; nothing is sent until the owner presses send. The link goes to the tracking page, where the customer types the order number and phone.

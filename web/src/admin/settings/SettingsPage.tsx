@@ -202,8 +202,8 @@ function RateCard({ rates }: { rates: ExchangeRate[] }) {
         </div>
       </form>
       <p className="text-sm">
-        Orders sent from now on use it. Older orders keep their rate, unless
-        their price expired. What AED cost you is typed in each batch.
+        Customer orders sent from now on use it. Older ones keep their rate,
+        unless their price expired. What AED cost you is typed in each order.
       </p>
       <ul className="grid gap-1.5">
         {rates.slice(0, 10).map((rate) => (

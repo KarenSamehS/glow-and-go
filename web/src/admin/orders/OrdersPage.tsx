@@ -60,8 +60,8 @@ export function OrdersPage() {
 
   return (
     <>
-      <title>Orders | Glow &amp; Go</title>
-      <h1 className={pageTitle}>Orders</h1>
+      <title>Customer orders | Glow &amp; Go</title>
+      <h1 className={pageTitle}>Customer orders</h1>
       <div className="mt-4.5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {NEEDS.map(({ need, label }) => {
           const isChosen = params.get('need') === need;
@@ -109,9 +109,9 @@ export function OrdersPage() {
           {...chosen('status')}
         />
         <SelectField
-          label="Batch"
+          label="Order"
           options={[
-            { value: '', label: 'Every batch' },
+            { value: '', label: 'Every order' },
             ...batches.map(({ id, name }) => ({
               value: String(id),
               label: name,
@@ -134,7 +134,7 @@ export function OrdersPage() {
           <>
             {list.orders.length === 0 ? (
               <p className="border-t-[1.5px] border-line py-6">
-                No orders to show here.
+                No customer orders to show here.
               </p>
             ) : (
               <>
@@ -142,8 +142,8 @@ export function OrdersPage() {
                   aria-hidden="true"
                   className={`${row} hidden px-2.5 py-2 text-sm font-semibold text-quiet`}
                 >
-                  <span>Order</span>
-                  <span>Batch and city</span>
+                  <span>Customer</span>
+                  <span>Order and city</span>
                   <span>Status</span>
                   <span className="text-right">Total</span>
                   <span className="text-right">Still owed</span>
@@ -178,7 +178,7 @@ function OrderRow({ order }: { order: OrderSummary }) {
           <span className="text-sm text-quiet">{order.orderNumber}</span>
         </span>
         <span className="col-start-1 text-sm lg:col-start-auto lg:text-base">
-          {order.batch?.name ?? 'No batch yet'}
+          {order.batch?.name ?? 'In no order yet'}
           <span className="block text-sm text-quiet">{whereTo(order)}</span>
         </span>
         <span className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto lg:text-left">

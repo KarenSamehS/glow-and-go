@@ -242,7 +242,7 @@ describe('A batch and its profit', () => {
       ),
       'POST /admin/orders/1/status': {},
     });
-    const waiting = await region('To order from SHEIN');
+    const waiting = await region('Customer orders to buy from SHEIN');
     await userEvent.click(
       waiting.getByRole('button', { name: /Mark ordered/ }),
     );
@@ -253,10 +253,10 @@ describe('A batch and its profit', () => {
   it('changes the batch’s status', async () => {
     const { changes } = open({ 'PATCH /admin/batches/3': {} });
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Change the batch' }),
+      await screen.findByRole('button', { name: 'Change the order' }),
     );
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ordered');
-    await userEvent.click(screen.getByRole('button', { name: 'Save batch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save order' }));
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toMatchObject({
       name: 'January',
@@ -282,7 +282,7 @@ describe('The list of batches', () => {
       screen.getByLabelText('Day you order from SHEIN'),
       '2027-02-10',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Make batch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Make order' }));
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toEqual({
       name: 'February',
@@ -295,8 +295,8 @@ describe('The list of batches', () => {
       [BATCHES]: [],
       [NO_BATCH]: orders(pricedOrder({ status: 'deposit_paid' })),
     });
-    const waiting = await region('Waiting for a batch');
-    expect(waiting.getByText(/Make the next batch/)).toBeVisible();
+    const waiting = await region('Customer orders waiting');
+    expect(waiting.getByText(/Make the next order/)).toBeVisible();
     expect(waiting.getByRole('link', { name: /GG-7K4M2Q/ })).toHaveAttribute(
       'href',
       '/admin/orders/1',
@@ -310,7 +310,7 @@ describe('The list of batches', () => {
     });
     await screen.findByRole('link', { name: /January/ });
     expect(
-      screen.queryByRole('region', { name: 'Waiting for a batch' }),
+      screen.queryByRole('region', { name: 'Customer orders waiting' }),
     ).not.toBeInTheDocument();
   });
 });

@@ -130,8 +130,8 @@ function Waiting({
   if (isAllOutOfStock && ['deposit_paid', 'ordered'].includes(status)) {
     return (
       <Step title="Every item is out of stock">
-        <p>Nothing is left to send, so you can close this order.</p>
-        <Move order={order} to="cancelled" label="Cancel the order" />
+        <p>Nothing is left to send, so you can close this customer order.</p>
+        <Move order={order} to="cancelled" label="Cancel the customer order" />
       </Step>
     );
   }
@@ -158,10 +158,10 @@ function Waiting({
       return order.batch === null ? (
         <ChooseBatch order={order} />
       ) : (
-        <Step title="Order it from SHEIN">
+        <Step title="Buy it from SHEIN">
           <p>
             It is in {order.batch.name}. Once you have bought every item, mark
-            it here or in the batch.
+            it here or in that order.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Move order={order} to="ordered" label="Mark ordered from SHEIN" />
@@ -169,7 +169,7 @@ function Waiting({
               to={`/admin/batches/${order.batch.id}`}
               className={lineButton}
             >
-              Open the batch
+              Open {order.batch.name}
             </Link>
           </div>
           <MoveBatch
@@ -193,7 +193,7 @@ function Waiting({
         <Step title="Waiting for the rest of the money">
           <p>
             {order.contactName} pays the remaining {formatEgp(balance)} now.
-            Once you confirm the payment, you can mark the order delivered.
+            Once you confirm the payment, you can mark it delivered.
           </p>
         </Step>
       ) : (
@@ -207,12 +207,12 @@ function Waiting({
         <Step title="Delivered">
           <p>
             Nothing left to do. If something arrived wrong or damaged, take it
-            off the order below.
+            off the items below.
           </p>
         </Step>
       );
     case 'cancelled':
-      return <Step title="This order is cancelled" />;
+      return <Step title="This customer order is cancelled" />;
   }
 }
 
@@ -278,13 +278,13 @@ function Move({
 function ChooseBatch({ order }: { order: AdminOrder }) {
   const batches = useQuery(batchList());
   return (
-    <Step title="Put it in a batch">
+    <Step title="Put it in an order">
       <Loaded query={batches}>
         {(batches) => (
           <BatchForm
             order={order}
             open={batches.filter(({ status }) => status === 'open')}
-            button="Add to batch"
+            button="Add to order"
           />
         )}
       </Loaded>
@@ -307,7 +307,7 @@ function MoveBatch({ order, batchId }: { order: AdminOrder; batchId: number }) {
         className={textButton}
         onClick={() => setIsOpen(true)}
       >
-        Move to another batch
+        Move to another order
       </button>
     </div>
   );
@@ -328,10 +328,10 @@ function BatchForm({
   if (open.length === 0) {
     return (
       <>
-        <p>There is no open batch. Make one first.</p>
+        <p>There is no open order to put it in. Make one first.</p>
         <div>
           <Link to="/admin/batches" className={mainButton}>
-            Open batches
+            See your orders
           </Link>
         </div>
       </>
@@ -347,7 +347,7 @@ function BatchForm({
       }}
     >
       <SelectField
-        label="Batch"
+        label="Order"
         name="batch"
         options={open.map(({ id, name }) => ({
           value: String(id),
@@ -373,8 +373,8 @@ function CancelOrder({ order }: { order: AdminOrder }) {
   return (
     <div>
       <ConfirmButton
-        label="Cancel this order"
-        question="Cancel this order? It cannot be opened again."
+        label="Cancel this customer order"
+        question="Cancel this customer order? It cannot be opened again."
         confirm="Yes, cancel it"
         disabled={cancelling.isPending}
         onConfirm={() => cancelling.mutate()}

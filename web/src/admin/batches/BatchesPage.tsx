@@ -17,13 +17,13 @@ export function BatchesPage() {
   const batches = useQuery(batchList());
   return (
     <>
-      <title>Batches | Glow &amp; Go</title>
-      <h1 className={pageTitle}>Batches</h1>
+      <title>Orders | Glow &amp; Go</title>
+      <h1 className={pageTitle}>Orders</h1>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <Loaded query={batches}>
           {(batches) =>
             batches.length === 0 ? (
-              <p>There are no batches yet. Make the first one here.</p>
+              <p>There are no orders yet. Make the first one here.</p>
             ) : (
               <ul className="border-t-[1.5px] border-line">
                 {batches.map((batch) => (
@@ -54,7 +54,9 @@ function BatchRow({ batch }: { batch: Batch }) {
           <strong className="block">{batch.name}</strong>
           <span className="text-sm text-quiet">
             {formatDay(batch.orderDate)},{' '}
-            {batch.orderCount === 1 ? '1 order' : `${batch.orderCount} orders`}
+            {batch.orderCount === 1
+              ? '1 customer order'
+              : `${batch.orderCount} customer orders`}
           </span>
         </span>
         <Pill look={look}>{label}</Pill>
@@ -69,13 +71,13 @@ function WaitingOrders() {
   if (!data || data.total === 0) return null;
   return (
     <section
-      aria-label="Waiting for a batch"
+      aria-label="Customer orders waiting"
       className={`${card} border-blush bg-blush`}
     >
-      <h2 className={cardTitle}>Waiting for a batch</h2>
+      <h2 className={cardTitle}>Customer orders waiting</h2>
       <p>
-        Make the next batch, and these paid orders join it by themselves. To
-        choose another batch, open the order.
+        These are paid but in no order yet. Make the next order, and they join
+        it by themselves. To choose another one, open the customer order.
       </p>
       <ul className="grid gap-2">
         {data.orders.map((order) => (
@@ -98,10 +100,12 @@ function NewBatch() {
   const { errors } = formState;
   const creating = useChange(createBatch, () => reset());
   return (
-    <section aria-label="New batch" className={`${card} border-line bg-paper`}>
+    <section aria-label="New order" className={`${card} border-line bg-paper`}>
       <div>
-        <h2 className={cardTitle}>New batch</h2>
-        <p className="text-sm">Customers see the day of the next open one.</p>
+        <h2 className={cardTitle}>New order</h2>
+        <p className="text-sm">
+          It holds many customer orders. The site shows the day of the next one.
+        </p>
       </div>
       <form
         noValidate
@@ -116,7 +120,7 @@ function NewBatch() {
       >
         <Field
           label="Name"
-          placeholder="January"
+          placeholder="Order 3"
           autoComplete="off"
           maxLength={100}
           error={errors.name?.message}
@@ -137,7 +141,7 @@ function NewBatch() {
             className={mainButton}
             disabled={creating.isPending}
           >
-            Make batch
+            Make order
           </button>
         </div>
       </form>

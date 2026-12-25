@@ -56,7 +56,9 @@ describe('whyCannotMove', () => {
   it('needs a batch before ordering from SHEIN', () => {
     const paid = { status: OrderStatus.deposit_paid };
     expect(why(paid, 'ordered')).toBeNull();
-    expect(why({ ...paid, batchId: null }, 'ordered')).toMatch(/batch/);
+    expect(why({ ...paid, batchId: null }, 'ordered')).toMatch(
+      /customer order in an order/,
+    );
   });
 
   it('matches the delivery method', () => {
