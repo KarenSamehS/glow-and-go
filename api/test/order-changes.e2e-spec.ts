@@ -1,0 +1,583 @@
+import type { Server } from 'node:http';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import type { PrismaClient } from '../src/generated/prisma/client';
+import type { OrderStatus } from '../src/generated/prisma/enums';
+import { bodyOf, createAdmin, logIn, startTestApp } from './test-app';
+import { createTestDatabase } from './test-database';
+import { DAY, orderMaker, payment, SETTINGS } from './test-orders';
+
+/** What Karen does to one order: price it, change it and move it along. */
+describe('Changing orders (e2e)', () => {
+  let app: NestExpressApplication<Server>;
+  let prisma: PrismaClient;
+  let adminId: number;
+  let rateId: number;
+  let batchId: number;
+  let token: string;
+  let orders: ReturnType<typeof orderMaker>;
+
+  beforeAll(async () => {
+    let url: string;
+    ({ url, prisma } = await createTestDatabase('order_changes'));
+    adminId = await createAdmin(prisma);
+    await prisma.setting.createMany({
+      data: Object.entries(SETTINGS).map(([key, value]) => ({ key, value })),
+    });
+    batchId = (
+      await prisma.batch.create({
+        data: { name: 'January', orderDate: new Date('2027-01-10') },
+      })
+    ).id;
+    orders = orderMaker(prisma, () => rateId);
+    app = await startTestApp(url);
+    token = await logIn(app);
+  });
+
+  beforeEach(async () => {
+    rateId = (
+      await prisma.exchangeRate.create({
+        data: { aedToEgp: '16.5', setById: adminId },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await prisma.$disconnect();
+  });
+
+  const send = (method: 'get' | 'post' | 'patch', path: string, body = {}) =>
+    request(app.getHttpServer())
+      [method](`/api/v1/admin/orders/${path}`)
+      .set('Authorization', token)
+      .send(body);
+  const history = (orderId: number) =>
+    prisma.orderStatusHistory.findMany({
+      where: { orderId },
+      orderBy: { id: 'asc' },
+    });
+  const message = (response: { body: unknown }) =>
+    String((response.body as { message: unknown }).message);
+
+  describe('POST /admin/orders/:id/confirm-price', () => {
+    type Order = Awaited<ReturnType<typeof orders.requested>>;
+    /** Prices the dress and the bag as in the approved design. */
+    const price = ({ items: [dress, bag] }: Order) => ({
+      deliveryFeeEgp: '70',
+      items: [
+        { id: dress.id, isHeavy: false },
+        {
+          id: bag.id,
+          isHeavy: true,
+          unitPriceEgp: '990',
+          heavySurchargeEgp: '100',
+        },
+      ],
+    });
+    const confirm = (id: number, body: object) =>
+      send('post', `${id}/confirm-price`, body);
+
+    it('sets every price and starts the 24 hours', async () => {
+      const order = await orders.requested();
+      const before = Date.now();
+      const body = await bodyOf(confirm(order.id, price(order)).expect(200));
+      expect(body).toMatchObject({
+        status: 'quoted',
+        hasUnpricedItems: false,
+        price: {
+          itemsTotalEgp: '2410.00',
+          deliveryFeeEgp: '70.00',
+          totalEgp: '2480.00',
+          depositEgp: '723.00',
+        },
+        items: [
+          {
+            chargedPriceAed: '80.00',
+            unitPriceEgp: '1320.00',
+            heavySurchargeEgp: '0.00',
+            lineTotalEgp: '1320.00',
+          },
+          {
+            unitPriceEgp: '990.00',
+            heavySurchargeEgp: '100.00',
+            lineTotalEgp: '1090.00',
+          },
+        ],
+        history: [
+          { toStatus: 'requested' },
+          {
+            fromStatus: 'requested',
+            toStatus: 'quoted',
+            changedBy: 'owner@example.com',
+          },
+        ],
+      });
+      const { expiresAt } = (body as { price: { expiresAt: string } }).price;
+      const lasts = new Date(expiresAt).getTime() - before;
+      expect(lasts).toBeGreaterThanOrEqual(DAY);
+      expect(lasts).toBeLessThan(DAY + 10_000);
+    });
+
+    it('takes a discount limit for this order only', async () => {
+      const order = await orders.requested();
+      const body = await bodyOf(
+        confirm(order.id, {
+          ...price(order),
+          discountLimitPercent: '30',
+        }).expect(200),
+      );
+      expect(body).toMatchObject({
+        discountLimitPercent: '30',
+        items: [{ chargedPriceAed: '70.00', unitPriceEgp: '1155.00' }, {}],
+      });
+    });
+
+    it('corrects a wrong heavy mark and wrong SHEIN prices', async () => {
+      const order = await orders.requested();
+      const [dress, bag] = order.items;
+      const body = await bodyOf(
+        confirm(order.id, {
+          deliveryFeeEgp: '70',
+          items: [
+            { id: dress.id, isHeavy: true, unitPriceEgp: '1500' },
+            {
+              id: bag.id,
+              isHeavy: false,
+              originalPriceAed: '200',
+              discountedPriceAed: '180',
+            },
+          ],
+        }).expect(200),
+      );
+      expect(body).toMatchObject({
+        items: [
+          { isHeavy: true, unitPriceEgp: '1500.00' },
+          {
+            isHeavy: false,
+            originalPriceAed: '200.00',
+            discountedPriceAed: '180.00',
+            chargedPriceAed: '180.00',
+            unitPriceEgp: '2970.00',
+          },
+        ],
+      });
+    });
+
+    it('changes the delivery together with the price', async () => {
+      const order = await orders.priced();
+      const body = await bodyOf(
+        confirm(order.id, {
+          ...price(order),
+          deliveryFeeEgp: '0',
+          delivery: { city: 'cairo', deliveryMethod: 'pickup' },
+        }).expect(200),
+      );
+      expect(body).toMatchObject({
+        city: 'cairo',
+        deliveryMethod: 'pickup',
+        address: null,
+        price: { totalEgp: '2410.00' },
+      });
+    });
+
+    it('keeps the saved rate, but prices an expired quote at today’s', async () => {
+      const open = await orders.priced();
+      const expired = await orders.priced({
+        quoteExpiresAt: new Date(Date.now() - 1000),
+      });
+      await prisma.exchangeRate.create({
+        data: { aedToEgp: '20', setById: adminId },
+      });
+      const first = await confirm(open.id, price(open)).expect(200);
+      expect(first.body).toMatchObject({
+        aedToEgp: '16.5',
+        items: [{ unitPriceEgp: '1320.00' }, {}],
+      });
+      const again = await confirm(expired.id, price(expired)).expect(200);
+      expect(again.body).toMatchObject({
+        aedToEgp: '20',
+        quoteExpired: false,
+        items: [{ unitPriceEgp: '1600.00' }, {}],
+      });
+    });
+
+    it('charges nothing for pieces already taken off', async () => {
+      const order = await orders.requested();
+      const [, bag] = order.items;
+      await send('post', `${order.id}/items/${bag.id}/remove`, {
+        removedQuantity: 1,
+        reason: 'out_of_stock',
+      }).expect(200);
+      const body = await bodyOf(confirm(order.id, price(order)).expect(200));
+      expect(body).toMatchObject({
+        price: { itemsTotalEgp: '1320.00', depositEgp: '396.00' },
+      });
+    });
+
+    it('refuses once money was sent, and changes nothing', async () => {
+      const order = await orders.priced();
+      const sent = await prisma.payment.create({
+        data: payment(order.id, { status: 'pending', confirmedEgp: null }),
+      });
+      await confirm(order.id, price(order)).expect(409);
+      await prisma.payment.update({
+        where: { id: sent.id },
+        data: { status: 'confirmed', confirmedEgp: '700' },
+      });
+      await confirm(order.id, { ...price(order), deliveryFeeEgp: '1' }).expect(
+        409,
+      );
+      await prisma.payment.update({
+        where: { id: sent.id },
+        data: { status: 'rejected', confirmedEgp: null },
+      });
+      const body = await bodyOf(send('get', `${order.id}`).expect(200));
+      expect(body).toMatchObject({ price: { deliveryFeeEgp: '70.00' } });
+      await confirm(order.id, price(order)).expect(200);
+    });
+
+    it.each(['deposit_paid', 'delivered', 'cancelled'] as const)(
+      'refuses a %s order',
+      async (status) => {
+        const order = await orders.priced({ status });
+        await confirm(order.id, price(order)).expect(409);
+      },
+    );
+
+    it('needs every item of the order, once', async () => {
+      const order = await orders.requested();
+      const other = await orders.requested();
+      const { items, deliveryFeeEgp } = price(order);
+      for (const wrong of [
+        [items[0]],
+        [items[0], items[0]],
+        [...items, items[1]],
+        [...items, price(other).items[1]],
+      ]) {
+        await confirm(order.id, { deliveryFeeEgp, items: wrong }).expect(400);
+      }
+      expect(await history(order.id)).toHaveLength(1);
+    });
+
+    it.each([
+      ['a heavy item without a price', { isHeavy: true }],
+      ['a typed price on an item that is not heavy', { unitPriceEgp: '10' }],
+      ['a surcharge on an item that is not heavy', { heavySurchargeEgp: '1' }],
+      ['only one of the two SHEIN prices', { discountedPriceAed: '10' }],
+      ['a price of nothing', { isHeavy: true, unitPriceEgp: '0' }],
+      ['a price that is not whole', { isHeavy: true, unitPriceEgp: '9.5' }],
+      ['a number instead of text', { isHeavy: true, unitPriceEgp: 990 }],
+      [
+        'a discounted price above the original',
+        { originalPriceAed: '10', discountedPriceAed: '11' },
+      ],
+      ['an unknown field', { lineTotalEgp: '1' }],
+    ])('refuses %s', async (_name, change) => {
+      const order = await orders.requested();
+      const body = price(order);
+      const first = { ...body.items[0], ...change };
+      await confirm(order.id, {
+        ...body,
+        items: [first, body.items[1]],
+      }).expect(400);
+    });
+
+    it.each([
+      ['a missing fee', { deliveryFeeEgp: undefined }],
+      ['a negative fee', { deliveryFeeEgp: '-1' }],
+      ['a discount limit above 100', { discountLimitPercent: '101' }],
+      ['an empty discount limit', { discountLimitPercent: null }],
+      ['a fee for pickup', { delivery: { deliveryMethod: 'pickup' } }],
+      [
+        'a courier without an address',
+        { delivery: { city: 'cairo', deliveryMethod: 'courier' } },
+      ],
+    ])('refuses %s', async (_name, change) => {
+      const order = await orders.requested({
+        deliveryMethod: 'pickup',
+        address: null,
+      });
+      await confirm(order.id, { ...price(order), ...change }).expect(400);
+    });
+
+    it('says when there is no such order', async () => {
+      const order = await orders.requested();
+      await confirm(999999, price(order)).expect(404);
+    });
+  });
+
+  describe('PATCH /admin/orders/:id', () => {
+    it('corrects contact details and the batch', async () => {
+      const order = await orders.priced();
+      const body = await bodyOf(
+        send('patch', `${order.id}`, {
+          contactName: ' New Name ',
+          contactPhone: '011 1234 5678',
+          address: '2 Test Street',
+          batchId,
+        }).expect(200),
+      );
+      expect(body).toMatchObject({
+        contactName: 'New Name',
+        contactPhone: '+201112345678',
+        address: '2 Test Street',
+        batch: { id: batchId },
+        status: 'quoted',
+      });
+      const second = await send('patch', `${order.id}`, { batchId: null });
+      expect(second.body).toMatchObject({
+        batch: null,
+        contactName: 'New Name',
+      });
+    });
+
+    it('changes the delivery before the price is confirmed, not after', async () => {
+      const pickup = { deliveryMethod: 'pickup' };
+      const requested = await orders.requested();
+      const body = await bodyOf(send('patch', `${requested.id}`, pickup));
+      expect(body).toMatchObject({ deliveryMethod: 'pickup', address: null });
+
+      const priced = await orders.priced();
+      const refused = await send('patch', `${priced.id}`, pickup).expect(409);
+      expect(message(refused)).toMatch(/confirm the price/i);
+      await send('patch', `${priced.id}`, { city: 'cairo' }).expect(409);
+      // Sending what is already saved changes nothing, so it is fine.
+      await send('patch', `${priced.id}`, { city: 'alexandria' }).expect(200);
+    });
+
+    it('keeps an address exactly when a courier needs one', async () => {
+      const pickup = await orders.requested({
+        deliveryMethod: 'pickup',
+        address: null,
+      });
+      const courier = { deliveryMethod: 'courier' };
+      await send('patch', `${pickup.id}`, courier).expect(400);
+      await send('patch', `${pickup.id}`, { address: 'Street' }).expect(400);
+      await send('patch', `${pickup.id}`, {
+        ...courier,
+        address: 'Street',
+      }).expect(200);
+    });
+
+    it('keeps the batch once SHEIN has the order', async () => {
+      const order = await orders.priced({ status: 'ordered', batchId });
+      await send('patch', `${order.id}`, { batchId: null }).expect(409);
+      await send('patch', `${order.id}`, { batchId }).expect(200);
+    });
+
+    it('refuses a batch that is missing or no longer open', async () => {
+      const order = await orders.priced();
+      const closed = await prisma.batch.create({
+        data: { name: 'Old', orderDate: new Date(), status: 'ordered' },
+      });
+      await send('patch', `${order.id}`, { batchId: 999999 }).expect(404);
+      await send('patch', `${order.id}`, { batchId: closed.id }).expect(409);
+    });
+
+    it.each([
+      { contactName: null },
+      { contactName: ' ' },
+      { contactPhone: '123' },
+      { address: null },
+      { city: 'giza' },
+      { batchId: 'January' },
+      { status: 'delivered' },
+    ])('refuses %j', async (body) => {
+      const order = await orders.requested();
+      await send('patch', `${order.id}`, body).expect(400);
+    });
+  });
+
+  describe('POST /admin/orders/:id/status', () => {
+    const move = (id: number, status: string, note?: string) =>
+      send('post', `${id}/status`, { status, note });
+
+    it('takes a paid order to its delivery, and records each move', async () => {
+      const order = await orders.priced({ status: 'deposit_paid', batchId });
+      await prisma.payment.create({ data: payment(order.id) });
+      await move(order.id, 'ordered', 'SHEIN order 123').expect(200);
+      await move(order.id, 'arrived').expect(200);
+      await move(order.id, 'out_for_delivery').expect(200);
+
+      const unpaid = await move(order.id, 'delivered').expect(409);
+      expect(message(unpaid)).toMatch(/balance/);
+      await prisma.payment.create({
+        data: payment(order.id, { type: 'balance', confirmedEgp: '1757' }),
+      });
+      const body = await bodyOf(move(order.id, 'delivered').expect(200));
+      expect(body).toMatchObject({
+        status: 'delivered',
+        deliveredAt: expect.any(String) as string,
+        balanceEgp: '0.00',
+      });
+
+      expect(await history(order.id)).toMatchObject([
+        { toStatus: 'requested' },
+        {
+          fromStatus: 'deposit_paid',
+          toStatus: 'ordered',
+          changedById: adminId,
+          note: 'SHEIN order 123',
+        },
+        { fromStatus: 'ordered', toStatus: 'arrived', note: null },
+        { fromStatus: 'arrived', toStatus: 'out_for_delivery' },
+        { fromStatus: 'out_for_delivery', toStatus: 'delivered' },
+      ]);
+    });
+
+    it('refuses to skip ahead, and records nothing', async () => {
+      const order = await orders.requested();
+      await move(order.id, 'delivered').expect(409);
+      expect(await history(order.id)).toHaveLength(1);
+    });
+
+    it('cancels a request that was never paid', async () => {
+      const order = await orders.requested();
+      const body = await bodyOf(
+        move(order.id, 'cancelled', 'Changed her mind'),
+      );
+      expect(body).toMatchObject({ status: 'cancelled' });
+    });
+
+    it('cancels a paid order when all is out of stock, and owes the money', async () => {
+      const order = await orders.priced({ status: 'deposit_paid', batchId });
+      await prisma.payment.create({ data: payment(order.id) });
+      await move(order.id, 'cancelled').expect(409);
+      for (const { id } of order.items) {
+        await send('post', `${order.id}/items/${id}/remove`, {
+          removedQuantity: 1,
+          reason: 'out_of_stock',
+        }).expect(200);
+      }
+      const body = await bodyOf(move(order.id, 'cancelled').expect(200));
+      expect(body).toMatchObject({
+        status: 'cancelled',
+        balanceEgp: '-723.00',
+      });
+    });
+
+    it('moves once when two clicks arrive together', async () => {
+      const order = await orders.priced({ status: 'ordered', batchId });
+      const answers = await Promise.all(
+        [1, 2, 3, 4].map(() => move(order.id, 'arrived')),
+      );
+      expect(answers.map(({ status }) => status).sort()).toEqual([
+        200, 409, 409, 409,
+      ]);
+      expect(await history(order.id)).toHaveLength(2);
+    });
+
+    it.each([{}, { status: 'paid' }, { status: 'arrived', note: ' ' }])(
+      'refuses %j',
+      async (body) => {
+        const order = await orders.requested();
+        await send('post', `${order.id}/status`, body).expect(400);
+      },
+    );
+  });
+
+  describe('POST /admin/orders/:id/items/:itemId/remove', () => {
+    const remove = (
+      order: { id: number },
+      itemId: number,
+      removedQuantity = 1,
+      reason = 'out_of_stock',
+    ) =>
+      send('post', `${order.id}/items/${itemId}/remove`, {
+        removedQuantity,
+        reason,
+      });
+
+    it('takes the bag off, and keeps the deposit that was paid', async () => {
+      const order = await orders.priced({ status: 'deposit_paid' });
+      await prisma.payment.create({ data: payment(order.id) });
+      const body = await bodyOf(remove(order, order.items[1].id).expect(200));
+      expect(body).toMatchObject({
+        price: {
+          itemsTotalEgp: '1320.00',
+          totalEgp: '1390.00',
+          depositEgp: '723.00',
+        },
+        balanceEgp: '667.00',
+        items: [
+          { removedQuantity: 0, removedReason: null },
+          {
+            removedQuantity: 1,
+            removedReason: 'out_of_stock',
+            lineTotalEgp: '0.00',
+          },
+        ],
+      });
+    });
+
+    it('lowers a deposit that is not paid yet', async () => {
+      const order = await orders.priced();
+      const body = await bodyOf(remove(order, order.items[1].id).expect(200));
+      expect(body).toMatchObject({
+        status: 'quoted',
+        price: { depositEgp: '396.00' },
+      });
+    });
+
+    it('counts the deposit as paid if what was sent now covers it', async () => {
+      const order = await orders.priced();
+      await prisma.payment.create({
+        data: payment(order.id, { confirmedEgp: '700' }),
+      });
+      const body = await bodyOf(remove(order, order.items[1].id).expect(200));
+      expect(body).toMatchObject({ status: 'deposit_paid' });
+      expect(await history(order.id)).toMatchObject([
+        {},
+        { fromStatus: 'quoted', toStatus: 'deposit_paid' },
+      ]);
+    });
+
+    it('takes a piece off once, however often the request is sent', async () => {
+      const order = await orders.priced({ status: 'deposit_paid' });
+      const [dress] = order.items;
+      await prisma.orderItem.update({
+        where: { id: dress.id },
+        data: { quantity: 3, lineTotalEgp: '3960' },
+      });
+      const answers = await Promise.all(
+        [1, 2, 3].map(() => remove(order, dress.id, 1)),
+      );
+      expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+      const body = await bodyOf(remove(order, dress.id, 2).expect(200));
+      expect(body).toMatchObject({
+        items: [{ removedQuantity: 2, lineTotalEgp: '1320.00' }, {}],
+      });
+      await remove(order, dress.id, 1).expect(409);
+      await remove(order, dress.id, 4).expect(400);
+    });
+
+    it('waits until a payment is checked', async () => {
+      const order = await orders.priced();
+      await prisma.payment.create({
+        data: payment(order.id, { status: 'pending', confirmedEgp: null }),
+      });
+      await remove(order, order.items[0].id).expect(409);
+    });
+
+    it.each<[OrderStatus, string, number]>([
+      ['ordered', 'out_of_stock', 200],
+      ['ordered', 'damaged', 409],
+      ['arrived', 'wrong', 200],
+      ['delivered', 'damaged', 200],
+      ['delivered', 'out_of_stock', 409],
+      ['cancelled', 'out_of_stock', 409],
+    ])('on a %s order, %s gives %i', async (status, reason, expected) => {
+      const order = await orders.priced({ status });
+      await remove(order, order.items[0].id, 1, reason).expect(expected);
+    });
+
+    it('finds only items of that order', async () => {
+      const order = await orders.priced();
+      const other = await orders.priced();
+      await remove(order, other.items[0].id).expect(404);
+      await remove(order, order.items[0].id, 0).expect(400);
+      await remove(order, order.items[0].id, 1, 'lost').expect(400);
+    });
+  });
+});

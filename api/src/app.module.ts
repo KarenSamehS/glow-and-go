@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { minutes, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { BatchesModule } from './batches/batches.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
 import { HealthController } from './health/health.controller';
 import { OrdersModule } from './orders/orders.module';
@@ -18,6 +19,7 @@ import { QuotesModule } from './quotes/quotes.module';
     ExchangeRatesModule,
     QuotesModule,
     OrdersModule,
+    BatchesModule,
   ],
   controllers: [HealthController],
 })

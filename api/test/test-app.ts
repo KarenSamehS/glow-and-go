@@ -46,3 +46,10 @@ export async function logIn(
     .expect(200);
   return `Bearer ${(response.body as { accessToken: string }).accessToken}`;
 }
+
+/** What an endpoint answered, for comparing with toMatchObject or toEqual. */
+export async function bodyOf(
+  answer: PromiseLike<{ body: unknown }>,
+): Promise<unknown> {
+  return (await answer).body;
+}

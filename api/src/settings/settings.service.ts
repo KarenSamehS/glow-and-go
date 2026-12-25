@@ -28,25 +28,35 @@ export class SettingsService {
     return row?.value ?? null;
   }
 
-  /** Stops with an error if one is missing, so no price is ever a guess. */
+  /** How long a customer has to pay the deposit once the price is confirmed. */
+  async getQuoteHours(): Promise<number> {
+    const read = await this.readNumbers(['quote_hours']);
+    return read('quote_hours').toNumber();
+  }
+
   async getPricing(): Promise<PricingSettings> {
-    const rows = await this.prisma.setting.findMany({
-      where: { key: { in: Object.values(PRICING_KEYS) } },
-    });
-    const values = new Map(rows.map((row) => [row.key, row.value]));
-    const read = (key: string): Decimal => {
-      const value = values.get(key);
-      if (value === undefined || !/^[0-9]+(\.[0-9]+)?$/.test(value)) {
-        throw new Error(`The setting "${key}" is missing or not a number.`);
-      }
-      return new Decimal(value);
-    };
+    const read = await this.readNumbers(Object.values(PRICING_KEYS));
     return {
       depositPercent: read(PRICING_KEYS.depositPercent),
       discountLimitPercent: read(PRICING_KEYS.discountLimitPercent),
       alexandriaFeeEgp: read(PRICING_KEYS.alexandriaFeeEgp),
       cairoUpTo2KgFeeEgp: read(PRICING_KEYS.cairoUpTo2KgFeeEgp),
       cairoUpTo5KgFeeEgp: read(PRICING_KEYS.cairoUpTo5KgFeeEgp),
+    };
+  }
+
+  /** Stops with an error if one is missing, so no price is ever a guess. */
+  private async readNumbers(keys: string[]) {
+    const rows = await this.prisma.setting.findMany({
+      where: { key: { in: keys } },
+    });
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+    return (key: string): Decimal => {
+      const value = values.get(key);
+      if (value === undefined || !/^[0-9]+(\.[0-9]+)?$/.test(value)) {
+        throw new Error(`The setting "${key}" is missing or not a number.`);
+      }
+      return new Decimal(value);
     };
   }
 }

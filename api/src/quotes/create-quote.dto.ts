@@ -19,12 +19,12 @@ import { City, DeliveryMethod } from '../generated/prisma/enums';
 
 // Far above any real order. Together with the limit on the exchange rate, they
 // keep every total inside what the database can store.
-const MAX_PRICE_AED = '9999.99';
-const MAX_QUANTITY = 99;
+export const MAX_PRICE_AED = '9999.99';
+export const MAX_QUANTITY = 99;
 export const MAX_ITEMS = 50;
 
 /** A discounted price above the original one is a typing mistake. */
-function IsNotAboveOriginalPrice(): PropertyDecorator {
+export function IsNotAboveOriginalPrice(): PropertyDecorator {
   return (target, property) =>
     registerDecorator({
       name: 'isNotAboveOriginalPrice',
@@ -32,7 +32,9 @@ function IsNotAboveOriginalPrice(): PropertyDecorator {
       propertyName: property as string,
       validator: {
         validate(value: unknown, args?: ValidationArguments) {
-          const { originalPriceAed } = args?.object as QuoteItemDto;
+          const { originalPriceAed } = args?.object as {
+            originalPriceAed: string;
+          };
           try {
             return new Decimal(value as string).lte(originalPriceAed);
           } catch {

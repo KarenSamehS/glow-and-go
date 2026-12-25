@@ -1,6 +1,17 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiNotFoundResponse } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { ApiConflictResponse, ApiNotFoundResponse } from '@nestjs/swagger';
 import { AdminOnly } from '../auth/admin-only';
+import type { AdminRequest } from '../auth/jwt.strategy';
 import {
   AdminOrderDto,
   AdminOrderListDto,
@@ -8,11 +19,24 @@ import {
   OrderIdDto,
 } from './admin-orders.dto';
 import { AdminOrdersService } from './admin-orders.service';
+import {
+  ChangeOrderDto,
+  ChangeStatusDto,
+  ConfirmPriceDto,
+  OrderItemParamsDto,
+  RemoveItemDto,
+} from './change-order.dto';
+import { ChangeOrdersService } from './change-orders.service';
+
+const NOT_FOUND = { description: 'There is no order with this id.' };
 
 @Controller('admin/orders')
 @AdminOnly()
 export class AdminOrdersController {
-  constructor(private readonly orders: AdminOrdersService) {}
+  constructor(
+    private readonly orders: AdminOrdersService,
+    private readonly changes: ChangeOrdersService,
+  ) {}
 
   /** Lists orders, newest first, 20 to a page. */
   @Get()
@@ -22,8 +46,71 @@ export class AdminOrdersController {
 
   /** Opens one order, with its items and history. */
   @Get(':id')
-  @ApiNotFoundResponse({ description: 'There is no order with this id.' })
+  @ApiNotFoundResponse(NOT_FOUND)
   get(@Param() { id }: OrderIdDto): Promise<AdminOrderDto> {
+    return this.orders.get(id);
+  }
+
+  /** Corrects the contact details, the delivery or the batch. */
+  @Patch(':id')
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'The price must be confirmed again to change the city or delivery method, or the batch can no longer change.',
+  })
+  async update(
+    @Param() { id }: OrderIdDto,
+    @Body() body: ChangeOrderDto,
+  ): Promise<AdminOrderDto> {
+    await this.changes.update(id, body);
+    return this.orders.get(id);
+  }
+
+  /** Sets the final price and starts the customer's 24 hours to pay. */
+  @Post(':id/confirm-price')
+  @HttpCode(200)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description: 'The customer already paid, or the order has moved on.',
+  })
+  async confirmPrice(
+    @Param() { id }: OrderIdDto,
+    @Body() body: ConfirmPriceDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.confirmPrice(id, body, request.user.id);
+    return this.orders.get(id);
+  }
+
+  /** Moves the order to its next status, or cancels it. */
+  @Post(':id/status')
+  @HttpCode(200)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description: 'This move is not allowed now. The message says why.',
+  })
+  async changeStatus(
+    @Param() { id }: OrderIdDto,
+    @Body() body: ChangeStatusDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.changeStatus(id, body, request.user.id);
+    return this.orders.get(id);
+  }
+
+  /** Takes pieces off as out of stock, wrong or damaged. */
+  @Post(':id/items/:itemId/remove')
+  @HttpCode(200)
+  @ApiNotFoundResponse({ description: 'There is no such order or item.' })
+  @ApiConflictResponse({
+    description: 'This cannot be done now. The message says why.',
+  })
+  async removeItem(
+    @Param() { id, itemId }: OrderItemParamsDto,
+    @Body() body: RemoveItemDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.removeItem(id, itemId, body, request.user.id);
     return this.orders.get(id);
   }
 }
