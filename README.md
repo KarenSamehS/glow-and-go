@@ -4,12 +4,7 @@
 
 An ordering system for a real small business in Egypt that buys from SHEIN UAE for its customers. Built with **NestJS, PostgreSQL, Prisma and React**.
 
-**Live site:** _coming soon_ · **Demo dashboard:** _coming soon, at `/demo`_
-
-<!-- Once it is online, replace the line above with:
-**[Live site](https://ADDRESS)** · **[Demo dashboard](https://ADDRESS/demo)** (made-up data, no login)
-The free server sleeps, so the first visit can take a minute.
--->
+**[Live site](https://glow-and-go-production.up.railway.app)** · **[Demo dashboard](https://glow-and-go-production.up.railway.app/demo)** (made-up data, no login)
 
 ![The dashboard, with made-up customer orders at every step](docs/images/customer-orders.png)
 
@@ -135,4 +130,4 @@ A merge to `main` is deployed only if all of that passes, once the hosting is co
 
 ## Status
 
-The site, dashboard and deployment are written and tested. It is **not online yet**: Cloudinary, Resend and Render have not been tried with real accounts.
+The site is online on [Railway](https://railway.com). It has not taken a real customer's order yet, and emails, payment screenshots and request limits are still being checked there.
