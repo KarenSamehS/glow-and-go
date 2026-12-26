@@ -16,6 +16,7 @@ const REJECTED: OrderPayment = {
   expectedEgp: '693.00',
   confirmedEgp: null,
   instapayReference: 'TEST1234',
+  hasScreenshot: true,
   rejectNote: 'The transfer did not arrive.',
   submittedAt: '2027-01-05T12:00:00.000Z',
   reviewedBy: 'owner@example.com',

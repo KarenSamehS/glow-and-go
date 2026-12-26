@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { formatEgp } from '../../common/format.ts';
-import { pageTitle } from '../../layout/styles.ts';
+import { lineButton, pageTitle } from '../../layout/styles.ts';
 import { batchList } from '../batches/batches-api.ts';
 import { Loaded } from '../parts/Loaded.tsx';
 import { Pages } from '../parts/Pages.tsx';
@@ -61,7 +61,12 @@ export function OrdersPage() {
   return (
     <>
       <title>Customer orders | Glow &amp; Go</title>
-      <h1 className={pageTitle}>Customer orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <h1 className={pageTitle}>Customer orders</h1>
+        <Link to="/admin/orders/new" className={lineButton}>
+          Add a customer order
+        </Link>
+      </div>
       <div className="mt-4.5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {NEEDS.map(({ need, label }) => {
           const isChosen = params.get('need') === need;

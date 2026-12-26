@@ -143,6 +143,9 @@ export class PaymentsService {
 
   async screenshot(id: number): Promise<ScreenshotDto> {
     const { screenshotId } = await this.find(id);
+    if (screenshotId === null) {
+      throw new NotFoundException('This payment has no screenshot.');
+    }
     return { url: await this.screenshots.link(screenshotId) };
   }
 
@@ -331,7 +334,7 @@ export class PaymentsService {
     });
     // Only now, because a deletion that fails must keep its screenshots.
     for (const { screenshotId } of payments) {
-      await this.deleteScreenshot(screenshotId);
+      if (screenshotId !== null) await this.deleteScreenshot(screenshotId);
     }
   }
 

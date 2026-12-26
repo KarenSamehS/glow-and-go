@@ -91,7 +91,11 @@ function PaymentToCheck({ payment }: { payment: AdminPayment }) {
       aria-label={`Payment from ${order.contactName}`}
       className={`${card} border-line bg-paper sm:grid-cols-[200px_minmax(0,1fr)]`}
     >
-      <Screenshot paymentId={payment.id} />
+      {payment.hasScreenshot ? (
+        <Screenshot paymentId={payment.id} />
+      ) : (
+        <p>Recorded in the dashboard, so it has no screenshot.</p>
+      )}
       <div className="grid content-start gap-4">
         <div className="flex flex-wrap items-start justify-between gap-x-4">
           <div className="min-w-0 wrap-anywhere">

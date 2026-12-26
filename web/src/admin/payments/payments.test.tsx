@@ -15,6 +15,7 @@ const waiting: AdminPayment = {
   expectedEgp: '693.00',
   confirmedEgp: null,
   instapayReference: 'TEST1234',
+  hasScreenshot: true,
   rejectNote: null,
   submittedAt: '2027-01-05T12:00:00.000Z',
   reviewedBy: null,

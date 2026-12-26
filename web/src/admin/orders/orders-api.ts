@@ -5,7 +5,8 @@ import type {
   PaymentType,
 } from '../../api/orders.ts';
 import { adminQuery } from '../queries.ts';
-import { sendToAdmin } from '../session.ts';
+import { callAdmin, sendToAdmin } from '../session.ts';
+import type { AddOrder } from './add-order-form.ts';
 
 // The shapes of the API's admin answers. Its Swagger page explains each field.
 
@@ -75,7 +76,9 @@ export interface OrderPayment {
   status: PaymentStatus;
   expectedEgp: string;
   confirmedEgp: string | null;
-  instapayReference: string;
+  instapayReference: string | null;
+  /** False for a payment that was recorded in the dashboard. */
+  hasScreenshot: boolean;
   rejectNote: string | null;
   submittedAt: string;
   reviewedBy: string | null;
@@ -197,3 +200,39 @@ export const deleteOrder = (id: number, evenIfPaid: boolean) =>
     'DELETE',
     `/admin/orders/${id}${evenIfPaid ? '?evenIfPaid=true' : ''}`,
   );
+
+/** The answer has the ids that were given, which the API never sees. */
+export async function previewAddedPrice(
+  { items, discountLimitPercent }: ConfirmPrice,
+  quantities: number[],
+): Promise<PricePreview> {
+  const preview = await sendToAdmin<
+    Omit<PricePreview, 'items'> & {
+      items: Omit<PricePreview['items'][number], 'id'>[];
+    }
+  >('POST', '/admin/orders/preview-price', {
+    items: items.map((item, index) => ({
+      ...item,
+      id: undefined,
+      quantity: quantities[index],
+    })),
+    discountLimitPercent,
+  });
+  return {
+    ...preview,
+    items: preview.items.map((item, index) => ({
+      ...item,
+      id: items[index].id,
+    })),
+  };
+}
+/** Sending the same key again never adds a second order. */
+export const addOrder = (order: AddOrder, idempotencyKey: string) =>
+  callAdmin<AdminOrder>('/admin/orders', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(order),
+  });

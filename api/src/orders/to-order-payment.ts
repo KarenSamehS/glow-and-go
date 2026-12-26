@@ -13,6 +13,7 @@ export function toOrderPayment(
     expectedEgp: formatMoney(payment.expectedEgp),
     confirmedEgp: moneyOrNull(payment.confirmedEgp),
     instapayReference: payment.instapayReference,
+    hasScreenshot: payment.screenshotId !== null,
     rejectNote: payment.rejectNote,
     submittedAt: payment.submittedAt,
     reviewedBy: payment.reviewedBy?.email ?? null,

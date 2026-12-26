@@ -524,6 +524,7 @@ function payment(status: 'pending' | 'confirmed'): OrderPayment {
     expectedEgp: '693.00',
     confirmedEgp: status === 'confirmed' ? '693.00' : null,
     instapayReference: 'TEST1234',
+    hasScreenshot: true,
     rejectNote: null,
     submittedAt: '2027-01-05T12:00:00.000Z',
     reviewedBy: null,

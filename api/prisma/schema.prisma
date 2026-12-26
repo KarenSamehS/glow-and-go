@@ -278,8 +278,9 @@ model Payment {
   status            PaymentStatus @default(pending)
   expectedEgp       Decimal       @map("expected_egp") @db.Decimal(12, 2)
   confirmedEgp      Decimal?      @map("confirmed_egp") @db.Decimal(12, 2)
-  instapayReference String        @map("instapay_reference")
-  screenshotId      String        @map("screenshot_id")
+  instapayReference String?       @map("instapay_reference")
+  /// Empty for a payment Karen recorded herself.
+  screenshotId      String?       @map("screenshot_id")
   rejectNote        String?       @map("reject_note")
   submittedAt       DateTime      @default(now()) @map("submitted_at") @db.Timestamptz(3)
   reviewedById      Int?          @map("reviewed_by")

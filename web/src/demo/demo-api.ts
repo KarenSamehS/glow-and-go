@@ -26,6 +26,7 @@ export function demoApi(path: string, init: RequestInit): unknown {
   const [resource, query] = path.split('?');
   const preview = /^\/admin\/orders\/(\d+)\/preview-price$/.exec(resource);
   if (preview) return previewPrice(preview[1], init.body);
+  if (resource === '/admin/orders/preview-price') throw noNewPrices();
   if ((init.method ?? 'GET') !== 'GET') {
     throw new ApiError(409, 'This is a demo, so nothing is saved.');
   }
@@ -63,10 +64,13 @@ function orderList(filters: URLSearchParams) {
 function previewPrice(orderId: string, sent: RequestInit['body']): unknown {
   const preview = recording.previews[orderId];
   if (!preview || JSON.stringify(preview.sent) !== sent) {
-    throw new ApiError(
-      409,
-      'The demo cannot work out new prices. In the real dashboard, the API does.',
-    );
+    throw noNewPrices();
   }
   return preview.answer;
 }
+
+const noNewPrices = () =>
+  new ApiError(
+    409,
+    'The demo cannot work out new prices. In the real dashboard, the API does.',
+  );

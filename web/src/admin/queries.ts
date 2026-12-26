@@ -21,16 +21,16 @@ export function adminQuery<T>(path: string) {
  * got no answer may still have been saved. It stays "pending" until then, so a
  * button cannot be pressed for what is no longer true.
  */
-export function useChange<Input = void>(
-  send: (input: Input) => Promise<unknown>,
-  onSaved?: () => void,
+export function useChange<Input = void, Answer = unknown>(
+  send: (input: Input) => Promise<Answer>,
+  onSaved?: (answer: Answer) => void,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSettled: async (_answer, error) => {
+    onSettled: async (answer, error) => {
       await queryClient.invalidateQueries({ queryKey: ['admin'] });
-      if (!error) onSaved?.();
+      if (!error) onSaved?.(answer as Answer);
     },
   });
 }
