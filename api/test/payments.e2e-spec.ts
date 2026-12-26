@@ -536,6 +536,157 @@ describe('Payments (e2e)', () => {
     });
   });
 
+  describe('a customer who pays no deposit', () => {
+    const skip = (id: number) => admin('post', `orders/${id}/skip-deposit`);
+    const ask = (id: number) => admin('post', `orders/${id}/ask-deposit`);
+    const move = (id: number, status: string) =>
+      admin('post', `orders/${id}/status`, { status }).expect(200);
+
+    it('moves the order on, and joins the next batch', async () => {
+      const batch = await prisma.batch.create({
+        data: { name: 'Next', orderDate: new Date(Date.now() + 5 * DAY) },
+      });
+      const order = await orders.priced();
+      const body = await bodyOf(skip(order.id).expect(200));
+      expect(body).toMatchObject({
+        status: 'deposit_paid',
+        batch: { id: batch.id },
+        price: { totalEgp: '2480.00', depositEgp: '0.00' },
+        paidEgp: '0.00',
+        balanceEgp: '2480.00',
+        history: [
+          {},
+          {
+            fromStatus: 'quoted',
+            toStatus: 'deposit_paid',
+            changedBy: 'owner@example.com',
+            note: 'No deposit needed',
+          },
+        ],
+      });
+      const list = await bodyOf(
+        admin('get', `batches/${batch.id}/shopping-list`).expect(200),
+      );
+      expect(list).toMatchObject({ totalPieces: 2, ordersWithoutDeposit: [] });
+      const { items } = (await bodyOf(
+        admin('get', `batches/${batch.id}/profit`).expect(200),
+      )) as { items: unknown[] };
+      expect(items).toHaveLength(2);
+      await prisma.batch.update({
+        where: { id: batch.id },
+        data: { status: 'closed' },
+      });
+    });
+
+    it('asks the customer for everything only when the order goes out', async () => {
+      const batch = await prisma.batch.create({
+        data: { name: 'Next', orderDate: new Date(Date.now() + 5 * DAY) },
+      });
+      const order = await orders.priced();
+      await skip(order.id).expect(200);
+      expect(await track(order)).toMatchObject({
+        status: 'deposit_paid',
+        paymentDue: null,
+        balanceEgp: '2480.00',
+      });
+      await submit(order).expect(409);
+      await move(order.id, 'ordered');
+      await move(order.id, 'arrived');
+      await move(order.id, 'out_for_delivery');
+      expect(await track(order)).toMatchObject({
+        paymentDue: { type: 'balance', amountEgp: '2480.00' },
+      });
+      await submit(order, { type: 'balance' }).expect(201);
+      const [{ id }] = await paymentsOf(order.id);
+      await admin('post', `payments/${id}/confirm`, {
+        confirmedEgp: '2480',
+      }).expect(200);
+      await move(order.id, 'delivered');
+      await prisma.batch.update({
+        where: { id: batch.id },
+        data: { status: 'closed' },
+      });
+    });
+
+    it('forgets a rejected deposit, which is no longer asked for', async () => {
+      const { order, id } = await withPending();
+      await admin('post', `payments/${id}/reject`, { note: 'Not found' });
+      expect(await track(order)).toMatchObject({
+        rejectedPayment: { type: 'deposit' },
+      });
+      await skip(order.id).expect(200);
+      expect(await track(order)).toMatchObject({ rejectedPayment: null });
+    });
+
+    it('needs a confirmed price that has not run out', async () => {
+      const requested = await orders.requested();
+      expect(message(await skip(requested.id).expect(409))).toMatch(/price/);
+      const expired = await orders.priced({
+        quoteExpiresAt: new Date(Date.now() - 1000),
+      });
+      expect(message(await skip(expired.id).expect(409))).toMatch(/expired/);
+      await skip(999999).expect(404);
+    });
+
+    it('refuses once money was sent', async () => {
+      const { order, id } = await withPending();
+      expect(message(await skip(order.id).expect(409))).toMatch(/payment/);
+      await admin('post', `payments/${id}/confirm`, { confirmedEgp: '100' });
+      await skip(order.id).expect(409);
+      expect(await statusOf(order.id)).toBe('quoted');
+    });
+
+    it('refuses when every item was taken off', async () => {
+      const order = await orders.priced({ itemsTotalEgp: '0', totalEgp: '0' });
+      await skip(order.id).expect(409);
+    });
+
+    it('moves once when two clicks arrive together', async () => {
+      const order = await orders.priced();
+      const answers = await Promise.all([skip(order.id), skip(order.id)]);
+      expect(statuses(answers)).toEqual([200, 409]);
+    });
+
+    it('can ask for the deposit after all', async () => {
+      const order = await orders.priced();
+      await skip(order.id).expect(200);
+      const body = await bodyOf(ask(order.id).expect(200));
+      expect(body).toMatchObject({
+        status: 'quoted',
+        price: { depositEgp: '723.00' },
+      });
+      expect(await track(order)).toMatchObject({
+        paymentDue: { type: 'deposit', amountEgp: '723.00' },
+      });
+      await ask(order.id).expect(409);
+    });
+
+    it('asks again only where the deposit was skipped, before SHEIN has the order', async () => {
+      const paid = await orders.priced({ status: 'deposit_paid' });
+      await prisma.payment.create({ data: payment(paid.id) });
+      await ask(paid.id).expect(409);
+      const ordered = await orders.priced({
+        status: 'ordered',
+        depositEgp: '0',
+      });
+      await ask(ordered.id).expect(409);
+    });
+
+    it('does not ask again once a payment it had rejected counts', async () => {
+      const { order, id } = await withPending();
+      await admin('post', `payments/${id}/reject`, { note: 'Not found' });
+      await skip(order.id).expect(200);
+      await admin('post', `payments/${id}/reopen`).expect(200);
+      await ask(order.id).expect(409);
+      await admin('post', `payments/${id}/confirm`, { confirmedEgp: '723' });
+      await ask(order.id).expect(409);
+      expect(await track(order)).toMatchObject({
+        status: 'deposit_paid',
+        balanceEgp: '1757.00',
+      });
+    });
+  });
+
   describe('POST /admin/payments/:id/reject', () => {
     it('rejects with a note that the customer sees', async () => {
       const { order, id } = await withPending();

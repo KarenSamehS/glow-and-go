@@ -24,7 +24,7 @@ const COMES_FROM: Partial<Record<OrderStatus, OrderStatus[]>> = {
  * Says why Karen cannot move an order to a status, or null if she can.
  *
  * "Quoted" and "deposit paid" are never chosen: confirming the price or the
- * deposit makes them.
+ * deposit makes them, or skipping the deposit.
  */
 export function whyCannotMove(
   order: OrderFacts,
@@ -36,7 +36,7 @@ export function whyCannotMove(
     case 'quoted':
       return 'To quote a customer order, confirm the price.';
     case 'deposit_paid':
-      return 'To mark the deposit as paid, confirm the deposit payment.';
+      return 'To mark the deposit as paid, confirm the deposit payment or skip the deposit.';
     case 'cancelled':
       return whyCannotCancel(order);
   }

@@ -260,7 +260,9 @@ export class OrdersService {
       balanceEgp: moneyOrNull(balanceEgp),
       paymentInReview,
       rejectedPayment:
-        lastPayment?.status === 'rejected'
+        lastPayment?.status === 'rejected' &&
+        // A rejected deposit no longer matters once Karen skipped the deposit.
+        (lastPayment.type === 'balance' || order.status === 'quoted')
           ? { type: lastPayment.type, note: lastPayment.rejectNote }
           : null,
       paymentDue: due && {

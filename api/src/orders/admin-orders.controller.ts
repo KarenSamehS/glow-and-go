@@ -122,6 +122,41 @@ export class AdminOrdersController {
     return this.orders.get(id);
   }
 
+  /**
+   * Sends a priced order ahead without a deposit. The customer then pays
+   * everything when it arrives.
+   */
+  @Post(':id/skip-deposit')
+  @HttpCode(200)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'The price is not confirmed or has expired, or the customer already sent a payment.',
+  })
+  async skipDeposit(
+    @Param() { id }: OrderIdDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.skipDeposit(id, request.user.id);
+    return this.orders.get(id);
+  }
+
+  /** Asks for a skipped deposit after all, until the order is with SHEIN. */
+  @Post(':id/ask-deposit')
+  @HttpCode(200)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    description:
+      'The deposit was not skipped, the order has moved on, or the customer already sent a payment.',
+  })
+  async askForDeposit(
+    @Param() { id }: OrderIdDto,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.changes.askForDeposit(id, request.user.id);
+    return this.orders.get(id);
+  }
+
   /** Moves the order to its next status, or cancels it. */
   @Post(':id/status')
   @HttpCode(200)

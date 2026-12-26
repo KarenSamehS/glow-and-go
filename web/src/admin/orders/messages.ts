@@ -1,4 +1,5 @@
 import { formatDay, formatEgp, formatTime } from '../../common/format.ts';
+import { paysNoDeposit } from '../../api/orders.ts';
 import type { AdminOrder } from './orders-api.ts';
 
 /** What a message needs that is not on the order itself. */
@@ -22,7 +23,9 @@ function body(order: AdminOrder, name: string, facts: MessageFacts): string {
   }
   const lastPayment = order.payments.at(-1);
   const problem =
-    lastPayment?.status === 'rejected'
+    lastPayment?.status === 'rejected' &&
+    // A rejected deposit no longer matters once the deposit was skipped.
+    (lastPayment.type === 'balance' || order.status === 'quoted')
       ? `We couldn't accept your last payment: ${lastPayment.rejectNote}\n\n`
       : '';
 
@@ -34,11 +37,9 @@ function body(order: AdminOrder, name: string, facts: MessageFacts): string {
         ? `The price for your ${name} has expired. Do you still want it? We can confirm a new price for you.`
         : quoted(order, name, problem, howToPay);
     case 'deposit_paid':
-      return `We received your deposit for ${name}. ${
-        facts.batchDate
-          ? `We'll order it from SHEIN on ${formatDay(facts.batchDate)}.`
-          : "We'll order it from SHEIN soon."
-      }`;
+      return paysNoDeposit(order)
+        ? `Your ${name} is confirmed, with no deposit to pay. ${whenOrdered(facts)}\n\n${itemsPrice(order.price!.itemsTotalEgp)}\n\nYou pay everything by InstaPay when your order reaches you.`
+        : `We received your deposit for ${name}. ${whenOrdered(facts)}`;
     case 'ordered':
       return `Your ${name} is now ordered from SHEIN. We'll tell you when it arrives in Egypt.`;
     case 'arrived':
@@ -56,6 +57,16 @@ function body(order: AdminOrder, name: string, facts: MessageFacts): string {
   }
 }
 
+function whenOrdered({ batchDate }: MessageFacts): string {
+  return batchDate
+    ? `We'll order it from SHEIN on ${formatDay(batchDate)}.`
+    : "We'll order it from SHEIN soon.";
+}
+
+function itemsPrice(itemsTotalEgp: string): string {
+  return `Items: ${formatEgp(itemsTotalEgp)}\nDelivery isn't included. You choose delivery or pickup when your order arrives.`;
+}
+
 function quoted(
   { price, paidEgp }: AdminOrder,
   name: string,
@@ -68,7 +79,7 @@ function quoted(
   const ask = isPartPaid
     ? `We received ${formatEgp(paidEgp)} of the deposit. The rest of it is ${due}.`
     : `To confirm it, pay the deposit of ${due} by ${formatTime(price.expiresAt)}.`;
-  return `${problem}Your ${name} is priced.\n\nItems: ${formatEgp(price.itemsTotalEgp)}\nDelivery isn't included. You choose delivery or pickup when your order arrives.\n\n${ask} ${howToPay}`;
+  return `${problem}Your ${name} is priced.\n\n${itemsPrice(price.itemsTotalEgp)}\n\n${ask} ${howToPay}`;
 }
 
 function arrived(order: AdminOrder, facts: MessageFacts): string {
@@ -81,9 +92,12 @@ function arrived(order: AdminOrder, facts: MessageFacts): string {
     : `Choose free pickup, or delivery for ${formatEgp(fee)}, here: ${facts.trackUrl}`;
 }
 
-function balance({ balanceEgp }: AdminOrder, howToPay: string): string {
+function balance(
+  { balanceEgp, paidEgp }: AdminOrder,
+  howToPay: string,
+): string {
   return Number(balanceEgp) > 0
-    ? `The remaining amount is ${formatEgp(balanceEgp!)}. ${howToPay}`
+    ? `The ${Number(paidEgp) > 0 ? 'remaining amount' : 'amount to pay'} is ${formatEgp(balanceEgp!)}. ${howToPay}`
     : 'It is fully paid.';
 }
 

@@ -7,7 +7,7 @@ import { Loaded } from '../parts/Loaded.tsx';
 import { Pages } from '../parts/Pages.tsx';
 import { Pill } from '../parts/Pill.tsx';
 import { SelectField } from '../parts/SelectField.tsx';
-import { STATUS, needsCartItems, whereTo } from './order-words.ts';
+import { needsCartItems, STATUS, statusWords, whereTo } from './order-words.ts';
 import {
   type OrderNeed,
   orderList,
@@ -123,7 +123,7 @@ export function OrdersPage() {
           label="Deposit"
           options={[
             { value: '', label: 'Paid or not' },
-            { value: 'true', label: 'Paid' },
+            { value: 'true', label: 'Paid or not needed' },
             { value: 'false', label: 'Not paid' },
           ]}
           {...chosen('depositPaid')}
@@ -164,7 +164,7 @@ export function OrdersPage() {
 }
 
 function OrderRow({ order }: { order: OrderSummary }) {
-  const { label, look } = STATUS[order.status];
+  const { label, look } = statusWords(order);
   // An old price must not look like one that still counts.
   const hasPrice = order.price !== null && !order.quoteExpired;
   return (
@@ -182,9 +182,7 @@ function OrderRow({ order }: { order: OrderSummary }) {
           <span className="block text-sm text-quiet">{whereTo(order)}</span>
         </span>
         <span className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto lg:text-left">
-          <Pill look={order.quoteExpired ? 'over' : look}>
-            {order.quoteExpired ? 'Price expired' : label}
-          </Pill>
+          <Pill look={look}>{label}</Pill>
           {order.paymentInReview && (
             <span className="block text-sm font-semibold">
               Payment to check

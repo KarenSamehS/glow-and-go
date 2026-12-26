@@ -126,7 +126,7 @@ function Step({
       return (
         <Note title="Nothing to pay now">
           {balance > 0 &&
-            `You pay the remaining ${formatEgp(balance)} when your order reaches you. `}
+            `You pay ${Number(order.paidEgp) > 0 ? 'the remaining ' : ''}${formatEgp(balance)} when your order reaches you. `}
           You choose delivery or pickup once it arrives in Egypt.
         </Note>
       );

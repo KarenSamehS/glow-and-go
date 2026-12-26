@@ -111,7 +111,7 @@ export class ShoppingListItemDto {
 
 export class ShoppingListDto {
   batch: OrderBatchDto;
-  /** Items of the orders whose deposit is paid, order by order. */
+  /** Items of the orders whose deposit is paid or skipped, order by order. */
   items: ShoppingListItemDto[];
   totalPieces: number;
   /** Order numbers left out of the list because their deposit is not paid. */

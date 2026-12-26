@@ -399,6 +399,7 @@ describe('Moving an order along', () => {
       [ORDER]: pricedOrder({
         status: 'out_for_delivery',
         deliveryMethod: 'courier',
+        paidEgp: '693.00',
         balanceEgp: '1617.00',
       }),
     };
@@ -613,6 +614,95 @@ describe('The items of an order', () => {
       screen.getByText(/loses this price until you confirm it again/),
     ).toBeVisible();
     expect(screen.getAllByLabelText('What it is')[0]).toHaveValue('Thing 11');
+  });
+});
+
+describe('A customer who pays no deposit', () => {
+  const SKIP = 'POST /admin/orders/1/skip-deposit';
+  const ASK = 'POST /admin/orders/1/ask-deposit';
+  const skipped = (change: Partial<AdminOrder> = {}) => {
+    const order = pricedOrder({ status: 'deposit_paid', ...change });
+    order.price!.depositEgp = '0.00';
+    return order;
+  };
+  const step = () => screen.findByRole('region', { name: 'Next step' });
+
+  it('goes ahead only after a second yes', async () => {
+    const { changes } = open(pricedOrder(), { [SKIP]: {} });
+    await userEvent.click(await button('No deposit for this customer'));
+    expect(changes).toHaveLength(0);
+    expect(
+      screen.getByText(/goes ahead now.*pays all 2,310 EGP.*when it arrives/),
+    ).toBeVisible();
+    await userEvent.click(await button('Yes, no deposit'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].request).toBe(SKIP);
+  });
+
+  it('says why it cannot be done', async () => {
+    open(pricedOrder(), {
+      [SKIP]: new Refusal(409, 'The customer already sent a payment.'),
+    });
+    await userEvent.click(await button('No deposit for this customer'));
+    await userEvent.click(await button('Yes, no deposit'));
+    expect(
+      await screen.findByText(/The customer already sent a payment/),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['no price', newOrder()],
+    ['an expired price', pricedOrder({ quoteExpired: true })],
+    ['a paid deposit', pricedOrder({ status: 'deposit_paid' })],
+  ])('is not offered with %s', async (_name, order) => {
+    open(order, {
+      [PREVIEW]: {
+        aedToEgp: '16.5',
+        items: [],
+        itemsTotalEgp: null,
+        depositEgp: null,
+      },
+    });
+    await step();
+    expect(
+      screen.queryByRole('button', { name: 'No deposit for this customer' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Ask for the deposit after all' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('never says that the deposit was paid', async () => {
+    open(
+      skipped({
+        history: [
+          ...newOrder().history,
+          {
+            fromStatus: 'quoted',
+            toStatus: 'deposit_paid',
+            changedBy: 'owner@example.com',
+            note: 'No deposit needed',
+            at: '2027-01-05T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    await step();
+    expect(screen.queryByText('Deposit paid')).not.toBeInTheDocument();
+    expect(screen.getAllByText('No deposit').length).toBeGreaterThan(1);
+  });
+
+  it('can be asked for the deposit after all', async () => {
+    const { changes } = open(skipped(), { [ASK]: {} });
+    await userEvent.click(await button('Ask for the deposit after all'));
+    await userEvent.click(await button('Yes, ask for it'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].request).toBe(ASK);
+  });
+
+  it('pays the whole amount at the end, not the rest', async () => {
+    open(skipped({ status: 'out_for_delivery' }));
+    expect(await step()).toHaveTextContent('Mariam pays 2,310 EGP now');
   });
 });
 

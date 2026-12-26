@@ -1,6 +1,12 @@
-import type { City, OrderStatus } from '../../api/orders.ts';
+import {
+  type City,
+  type OrderStatus,
+  paysNoDeposit,
+} from '../../api/orders.ts';
 import type { PillLook } from '../parts/Pill.tsx';
 import type { OrderSummary, RemovedReason } from './orders-api.ts';
+
+export const NO_DEPOSIT = 'No deposit';
 
 export const STATUS: Record<OrderStatus, { label: string; look: PillLook }> = {
   requested: { label: 'Waiting for price', look: 'waiting' },
@@ -13,6 +19,17 @@ export const STATUS: Record<OrderStatus, { label: string; look: PillLook }> = {
   delivered: { label: 'Delivered', look: 'done' },
   cancelled: { label: 'Cancelled', look: 'over' },
 };
+
+/** The status to show, also for an expired price or a skipped deposit. */
+export function statusWords(order: OrderSummary) {
+  const words = STATUS[order.status];
+  if (order.quoteExpired) {
+    return { ...words, label: 'Price expired', look: 'over' as const };
+  }
+  return order.status === 'deposit_paid' && paysNoDeposit(order)
+    ? { ...words, label: NO_DEPOSIT }
+    : words;
+}
 
 export const REASON: Record<RemovedReason, string> = {
   out_of_stock: 'Out of stock',

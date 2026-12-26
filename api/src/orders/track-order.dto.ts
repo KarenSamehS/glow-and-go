@@ -61,6 +61,7 @@ export class ConfirmedPriceDto {
   deliveryFeeEgp: string | null;
   /** The items, and the delivery fee once there is one. */
   totalEgp: string;
+  /** "0.00" if this customer pays no deposit. */
   depositEgp: string;
   /** When the price stops being valid if no deposit is sent. */
   expiresAt: Date;
@@ -125,7 +126,7 @@ export class TrackedOrderDto {
   /** True while a payment that was sent is waiting to be checked. */
   paymentInReview: boolean;
 
-  /** The last payment that was sent, if it was rejected. */
+  /** The last payment that was sent, if it was rejected and is still due. */
   rejectedPayment: RejectedPaymentDto | null;
 
   /** Null when there is nothing to pay now. */

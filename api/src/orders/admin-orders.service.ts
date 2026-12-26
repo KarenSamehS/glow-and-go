@@ -29,7 +29,7 @@ type OrderForSummary = Prisma.OrderGetPayload<{
   include: typeof SUMMARY_INCLUDE;
 }>;
 
-/** An order that is past "quoted" has had its whole deposit confirmed. */
+/** Past "quoted", the whole deposit was confirmed, or Karen skipped it. */
 const DEPOSIT_PAID: Prisma.OrderWhereInput = {
   OR: [
     { status: { notIn: ['requested', 'quoted', 'cancelled'] } },
