@@ -201,8 +201,10 @@ Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two cl
 
 For a customer who ordered by message, the owner adds the order: **Add a customer order** in the dashboard, or `POST /admin/orders`. It takes what the order form takes, plus the prices that [confirming a price](#managing-an-order) takes, so the price is confirmed at once. With a cart link, the items are still typed in, each with a description. `POST /admin/orders/preview-price` works out the total before anything is saved.
 
-- **The deposit is paid:** send `depositPaidEgp`, any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid, and the order joins the next batch like any other. If it was a mistake, reopen the payment.
-- **The deposit is not paid:** leave it out. The customer has the usual time to pay the usual deposit on the tracking page, or the owner can [skip it](#managing-an-order).
+`depositPaidEgp` says what the customer paid. It has to be sent, and either way the order joins the next batch at once:
+
+- **The deposit is paid:** any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid. If it was a mistake, reopen the payment.
+- **No deposit for this customer:** `0`. It is the same as [skipping the deposit](#managing-an-order) of an order from the site, and can be undone in the same way.
 
 The customer tracks it with the order number and phone, as any other order. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
 
