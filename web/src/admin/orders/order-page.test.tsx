@@ -446,6 +446,10 @@ describe('Moving an order along', () => {
       reason: 'Out of stock',
       instapayReference: 'TEST1234',
     });
+    // If some is still owed, the next one starts empty.
+    await waitFor(() =>
+      expect(screen.getByLabelText('InstaPay reference')).toHaveValue(''),
+    );
   });
 });
 

@@ -6,6 +6,7 @@ import { Field } from '../../layout/Field.tsx';
 import { card, cardTitle, mainButton, pageTitle } from '../../layout/styles.ts';
 import { Loaded } from '../parts/Loaded.tsx';
 import { Problem } from '../parts/Problem.tsx';
+import { SAVED } from '../parts/saved-form.ts';
 import { useChange } from '../queries.ts';
 import {
   addExchangeRate,
@@ -67,7 +68,7 @@ function SettingsForm({ saved }: { saved: Settings }) {
       cairoUpTo5KgFeeEgp: read('cairoUpTo5KgFeeEgp'),
       instapayAddress: typed.instapayAddress.trim() || null,
     });
-    reset(typed);
+    reset(typed, SAVED);
   });
 
   const number = (name: NumberName, label: string) => (

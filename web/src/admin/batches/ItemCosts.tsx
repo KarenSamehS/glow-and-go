@@ -5,6 +5,7 @@ import { Field, FieldError } from '../../layout/Field.tsx';
 import { card, cardTitle, mainButton } from '../../layout/styles.ts';
 import { AmountRow } from '../../track/AmountRow.tsx';
 import { Problem } from '../parts/Problem.tsx';
+import { SAVED } from '../parts/saved-form.ts';
 import { useChange } from '../queries.ts';
 import { BatchItemName } from './BatchItemName.tsx';
 import {
@@ -56,8 +57,7 @@ export function ItemCosts({
       ...(paid.length > 0 && { items: paid }),
     };
     await saveCosts(batchId, change);
-    // Now it is saved, so it is no longer "typed but not saved".
-    reset(typed);
+    reset(typed, SAVED);
   });
 
   return (
