@@ -22,7 +22,8 @@ export interface OrderSummary {
   quoteExpired: boolean;
   paymentInReview: boolean;
   contactName: string;
-  contactPhone: string;
+  /** Null if the owner added the order without one. */
+  contactPhone: string | null;
   city: City;
   deliveryMethod: DeliveryMethod | null;
   batch: { id: number; name: string } | null;
@@ -177,7 +178,8 @@ export const saveCartItems = (id: number, items: CartItem[]) =>
 export const changeOrder = (
   id: number,
   change: Partial<
-    Pick<AdminOrder, 'contactName' | 'contactPhone' | 'city'> & {
+    Pick<AdminOrder, 'contactName' | 'city'> & {
+      contactPhone: string;
       deliveryMethod: DeliveryMethod;
       address: string;
       courierFeeEgp: string;
@@ -191,6 +193,20 @@ export const removeItem = (
   itemId: number,
   removal: { removedQuantity: number; reason: RemovedReason },
 ) => sendToAdmin('POST', `/admin/orders/${id}/items/${itemId}/remove`, removal);
+/** Sending the same key again never counts the money twice. */
+export const recordPayment = (
+  id: number,
+  amountEgp: string,
+  idempotencyKey: string,
+) =>
+  callAdmin<AdminOrder>(`/admin/orders/${id}/payments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify({ amountEgp }),
+  });
 export const recordRefund = (
   id: number,
   refund: { amountEgp: string; reason: string; instapayReference: string },

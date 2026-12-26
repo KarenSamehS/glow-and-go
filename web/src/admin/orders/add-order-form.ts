@@ -38,7 +38,7 @@ export interface AddOrderValues {
 /** The API's AddOrderDto, where each field is explained. */
 export interface AddOrder {
   contactName: string;
-  contactPhone: string;
+  contactPhone?: string;
   city: City;
   cartUrl?: string;
   items: (Omit<ConfirmPrice['items'][number], 'id'> & {
@@ -116,7 +116,7 @@ export function toAddOrder(
   const isCart = values.sending === 'cart';
   return {
     contactName: values.name.trim(),
-    contactPhone: values.phone.trim(),
+    contactPhone: values.phone.trim() || undefined,
     city: values.city,
     cartUrl: isCart ? values.cartUrl.trim() : undefined,
     items: prices.items.map(({ id, ...price }) => {

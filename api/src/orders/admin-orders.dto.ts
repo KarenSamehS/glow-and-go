@@ -105,7 +105,8 @@ export class AdminOrderSummaryDto {
   paymentInReview: boolean;
 
   contactName: string;
-  contactPhone: string;
+  /** Null if the order was added in the dashboard without one. */
+  contactPhone: string | null;
 
   @ApiProperty({ enum: City, enumName: 'City' })
   city: City;

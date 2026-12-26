@@ -162,6 +162,23 @@ describe('Adding a customer order', () => {
     expect(changes[0].body).toMatchObject({ depositPaidEgp: '500' });
   });
 
+  it('can leave out the mobile number, but not a wrong one', async () => {
+    const { changes } = await openForm();
+    await type('Name', 'Mariam');
+    await userEvent.click(field('Cairo'));
+    await fillDress();
+    await screen.findByText('1,650 EGP');
+    await chooseNoDeposit();
+    await type('Mobile number', '123');
+    await submit();
+    await waitFor(() => expect(field('Mobile number')).toBeInvalid());
+    expect(changes).toHaveLength(0);
+    await userEvent.clear(field('Mobile number'));
+    await submit();
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).not.toHaveProperty('contactPhone');
+  });
+
   it('takes a typed price, which marks the item heavy', async () => {
     const { changes } = await openForm();
     await fillCustomer();

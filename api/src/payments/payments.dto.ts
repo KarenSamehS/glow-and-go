@@ -94,6 +94,15 @@ export class ConfirmPaymentDto {
   confirmedEgp: string;
 }
 
+export class RecordPaymentDto {
+  /**
+   * What the customer paid outside the site, up to the balance of the order.
+   * @example '723'
+   */
+  @IsDecimalText({ decimals: 2, max: MAX_PAYMENT_EGP })
+  amountEgp: string;
+}
+
 export class RejectPaymentDto {
   /**
    * Why. The customer sees this.
@@ -143,7 +152,7 @@ export class PaymentOrderDto {
   status: OrderStatus;
 
   contactName: string;
-  contactPhone: string;
+  contactPhone: string | null;
   /** Money sent back on this order so far. */
   refundedEgp: string;
 }

@@ -50,7 +50,14 @@ function PaymentRow({
   const statuses =
     payment.type === 'deposit'
       ? ['quoted', 'deposit_paid']
-      : ['out_for_delivery', 'ready_for_pickup', 'delivered'];
+      : [
+          'deposit_paid',
+          'ordered',
+          'arrived',
+          'out_for_delivery',
+          'ready_for_pickup',
+          'delivered',
+        ];
   const canUndo =
     payment.status !== 'pending' &&
     !order.paymentInReview &&

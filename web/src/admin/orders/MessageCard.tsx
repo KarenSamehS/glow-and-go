@@ -14,6 +14,32 @@ import type { AdminOrder } from './orders-api.ts';
 
 /** The message for the order's status, ready to check and send. */
 export function MessageCard({ order }: { order: AdminOrder }) {
+  const { contactName, contactPhone } = order;
+  return (
+    <section
+      aria-label="WhatsApp message"
+      className={`${card} border-butter bg-butter`}
+    >
+      <h2 className={cardTitle}>Tell {contactName} on WhatsApp</h2>
+      {contactPhone === null ? (
+        <p>
+          There is no mobile number, so {contactName} can't track this order
+          either. Add it under Change details.
+        </p>
+      ) : (
+        <SuggestedMessage order={order} phone={contactPhone} />
+      )}
+    </section>
+  );
+}
+
+function SuggestedMessage({
+  order,
+  phone,
+}: {
+  order: AdminOrder;
+  phone: string;
+}) {
   const { data: allSettings } = useQuery(settings());
   const { data: batches } = useQuery(batchList());
   const text = orderMessage(order, {
@@ -22,19 +48,11 @@ export function MessageCard({ order }: { order: AdminOrder }) {
     batchDate:
       batches?.find(({ id }) => id === order.batch?.id)?.orderDate ?? null,
   });
-  return (
-    <section
-      aria-label="WhatsApp message"
-      className={`${card} border-butter bg-butter`}
-    >
-      <h2 className={cardTitle}>Tell {order.contactName} on WhatsApp</h2>
-      {/* The key replaces an edited text once the order moves on. */}
-      <Message key={text} order={order} text={text} />
-    </section>
-  );
+  // The key replaces an edited text once the order moves on.
+  return <Message key={text} phone={phone} text={text} />;
 }
 
-function Message({ order, text }: { order: AdminOrder; text: string }) {
+function Message({ phone, text }: { phone: string; text: string }) {
   const [edited, setEdited] = useState(text);
   const [copied, setCopied] = useState('');
   const copy = async () => {
@@ -58,7 +76,7 @@ function Message({ order, text }: { order: AdminOrder; text: string }) {
       />
       <div className="flex flex-wrap items-center gap-3">
         <a
-          href={whatsappLink(order, edited)}
+          href={whatsappLink(phone, edited)}
           target="_blank"
           rel="noopener noreferrer"
           className={mainButton}

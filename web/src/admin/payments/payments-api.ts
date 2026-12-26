@@ -7,7 +7,7 @@ export interface AdminPayment extends OrderPayment {
     id: number;
     orderNumber: string;
     contactName: string;
-    contactPhone: string;
+    contactPhone: string | null;
   };
 }
 

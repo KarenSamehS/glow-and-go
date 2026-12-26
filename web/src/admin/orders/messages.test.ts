@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newOrder, pricedOrder } from '../test-dashboard.tsx';
+import { pricedOrder } from '../test-dashboard.tsx';
 import { orderMessage, whatsappLink } from './messages.ts';
 import type { AdminOrder, OrderPayment } from './orders-api.ts';
 
@@ -136,7 +136,7 @@ describe('The WhatsApp message', () => {
   });
 
   it('opens a chat with the customer, with the text written', () => {
-    expect(whatsappLink(newOrder(), 'Hi & welcome?\nBye')).toBe(
+    expect(whatsappLink('+201012345678', 'Hi & welcome?\nBye')).toBe(
       'https://wa.me/201012345678?text=Hi%20%26%20welcome%3F%0ABye',
     );
   });

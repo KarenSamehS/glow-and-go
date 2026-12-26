@@ -711,6 +711,110 @@ describe('A customer who pays no deposit', () => {
   });
 });
 
+describe('Recording a payment', () => {
+  const RECORD = 'POST /admin/orders/1/payments';
+  const amount = () => screen.getByLabelText('How much was paid, in EGP');
+
+  it('says that an unpaid order is in no order, and records its deposit', async () => {
+    const { changes } = open(pricedOrder(), { [RECORD]: {} });
+    expect(await screen.findByText(/It is in no order yet/)).toBeVisible();
+    await userEvent.click(await button('Record a payment'));
+    expect(
+      screen.getByText(/counts as the deposit.*into your next open order/),
+    ).toBeVisible();
+    await userEvent.type(amount(), '2311');
+    await userEvent.click(await button('Save payment'));
+    expect(
+      await screen.findByText('Type an amount up to 2,310 EGP'),
+    ).toBeVisible();
+    expect(changes).toHaveLength(0);
+
+    await retype(amount(), '500');
+    await userEvent.click(await button('Save payment'));
+    await waitFor(() =>
+      expect(changes).toMatchObject([
+        { request: RECORD, body: { amountEgp: '500' } },
+      ]),
+    );
+    // The form closes once it is saved.
+    expect(await button('Record a payment')).toBeVisible();
+  });
+
+  it('records the rest, and says why it cannot', async () => {
+    open(
+      pricedOrder({
+        status: 'out_for_delivery',
+        paidEgp: '500.00',
+        balanceEgp: '1810.00',
+      }),
+      { [RECORD]: new Refusal(409, 'A payment is waiting.') },
+    );
+    await userEvent.click(await button('Record a payment'));
+    expect(screen.queryByText(/counts as the deposit/)).toBeNull();
+    await userEvent.type(amount(), '1810');
+    await userEvent.click(await button('Save payment'));
+    expect(await screen.findByText('A payment is waiting.')).toBeVisible();
+    expect(amount()).toHaveValue('1810');
+  });
+
+  it('takes a late deposit at the price that expired', async () => {
+    open(pricedOrder({ quoteExpired: true }));
+    await userEvent.click(await button('Record a payment'));
+    expect(screen.getByText(/keeps the price that expired/)).toBeVisible();
+  });
+
+  it.each([
+    ['without a price', newOrder()],
+    ['while a payment waits', pricedOrder({ paymentInReview: true })],
+    [
+      'once everything is paid',
+      pricedOrder({ status: 'ordered', balanceEgp: '0.00' }),
+    ],
+  ])('is not offered %s', async (_name, order) => {
+    open(order);
+    await screen.findByRole('heading', { name: order.contactName });
+    expect(
+      screen.queryByRole('button', { name: 'Record a payment' }),
+    ).toBeNull();
+  });
+});
+
+describe('A customer order without a mobile number', () => {
+  it('offers no WhatsApp message, and takes the number later', async () => {
+    const { changes } = open(
+      pricedOrder({ status: 'arrived', contactPhone: null }),
+      { 'PATCH /admin/orders/1': {} },
+    );
+    expect(await screen.findByText('No mobile number')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open WhatsApp' })).toBeNull();
+    expect(screen.getByText(/can't track this order/)).toBeVisible();
+
+    await userEvent.click(await button('Change details'));
+    // The rest can change while there is still no number.
+    await retype(screen.getByLabelText('Name'), 'Mariam Adel');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ contactName: 'Mariam Adel' });
+
+    await userEvent.click(await button('Change details'));
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01012345678');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes[1].body).toEqual({ contactPhone: '01012345678' });
+  });
+
+  it('cannot lose a number it has', async () => {
+    const { changes } = open(pricedOrder());
+    await userEvent.click(await button('Change details'));
+    await userEvent.clear(screen.getByLabelText('Mobile number'));
+    await userEvent.click(await button('Save details'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mobile number')).toBeInvalid(),
+    );
+    expect(changes).toHaveLength(0);
+  });
+});
+
 describe('The customer', () => {
   it('sends only what was changed', async () => {
     const { changes } = open(pricedOrder(), { 'PATCH /admin/orders/1': {} });

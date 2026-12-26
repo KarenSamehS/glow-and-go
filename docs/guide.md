@@ -203,10 +203,10 @@ For a customer who ordered by message, the owner adds the order: **Add a custome
 
 `depositPaidEgp` says what the customer paid. It has to be sent, and either way the order joins the next batch at once:
 
-- **The deposit is paid:** any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid. If it was a mistake, reopen the payment.
+- **The deposit is paid:** any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid. If it was a mistake, undo the payment, which brings back the usual deposit.
 - **No deposit for this customer:** `0`. It is the same as [skipping the deposit](#managing-an-order) of an order from the site, and can be undone in the same way.
 
-The customer tracks it with the order number and phone, as any other order. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
+The customer tracks it with the order number and phone, as any other order. The phone can be left out, and added later under **Change details**. Until then nobody can track the order, so the owner records its payments and chooses delivery or pickup. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
 
 ### Orders sent as a cart
 
@@ -256,12 +256,14 @@ Customers pay in the InstaPay app, then send a screenshot. They type no referenc
 | Confirm the amount that arrived               | `POST /admin/payments/:id/confirm`   |
 | Reject it, with a note that the customer sees | `POST /admin/payments/:id/reject`    |
 | Undo a mistaken confirm or reject             | `POST /admin/payments/:id/reopen`    |
+| Record money that was paid outside the site   | `POST /admin/orders/:id/payments`    |
 | Record money sent back                        | `POST /admin/orders/:id/refunds`     |
 
 - **Sending twice counts once.** Each payment needs an `Idempotency-Key` header, a random UUID that the page makes for each screenshot that is chosen and sends again if it repeats the request. A rejected payment can be sent again with the same key. The database enforces this too.
 - **One transfer used for two payments is not noticed.** The owner has to check in InstaPay that a transfer was not already counted. Until 26 December 2026 customers typed the InstaPay reference, and the app compared them. Those payments keep their reference, and the dashboard still shows it.
 - **One payment waits at a time** on each order.
 - **Part of a deposit** can be confirmed. The order then asks for the rest.
+- **Recorded by the owner:** a payment made outside the site needs only its amount and an `Idempotency-Key`, and is confirmed at once. Before the order goes ahead it is the deposit: any amount is enough, also after the time to pay, and the order joins the next batch. Undoing it brings back the deposit that was asked for before. Later it counts toward the balance. It is refused while another payment waits.
 - **Limits:** a payment is never confirmed above the balance, and a refund never goes above the money owed to the customer.
 - **Screenshots** must be JPEG, PNG or WebP images of 5 MB or less, checked by content.
 

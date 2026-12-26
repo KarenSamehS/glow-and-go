@@ -27,12 +27,16 @@ export function CustomerCard({ order }: { order: AdminOrder }) {
           <div className="wrap-anywhere">
             <p>{order.contactName}</p>
             <p>
-              <a
-                href={`tel:${order.contactPhone}`}
-                className="underline underline-offset-[3px]"
-              >
-                {order.contactPhone}
-              </a>
+              {order.contactPhone === null ? (
+                'No mobile number'
+              ) : (
+                <a
+                  href={`tel:${order.contactPhone}`}
+                  className="underline underline-offset-[3px]"
+                >
+                  {order.contactPhone}
+                </a>
+              )}
             </p>
             <p>{whereTo(order)}</p>
             {order.address && <p>{order.address}</p>}
@@ -72,7 +76,7 @@ function DetailsForm({
     {
       defaultValues: {
         name: order.contactName,
-        phone: order.contactPhone,
+        phone: order.contactPhone ?? '',
         city: order.city,
         deliveryMethod: order.deliveryMethod ?? '',
         address: order.address ?? '',
@@ -114,7 +118,11 @@ function DetailsForm({
         type="tel"
         autoComplete="off"
         error={errors.phone?.message}
-        {...register('phone', { validate: rules.phone })}
+        {...register('phone', {
+          validate: (typed) =>
+            (order.contactPhone === null && typed.trim() === '') ||
+            rules.phone(typed),
+        })}
       />
       {/* The fee follows from these, so they are settled once it goes out. */}
       {!isOut && (
@@ -180,7 +188,7 @@ function toChange(
   const isNewCity = city !== order.city;
   return {
     ...(name !== order.contactName && { contactName: name }),
-    ...(phone !== order.contactPhone && { contactPhone: phone }),
+    ...(phone !== (order.contactPhone ?? '') && { contactPhone: phone }),
     ...(isNewCity && { city }),
     // Another city empties the choice, so what is chosen here goes with it.
     ...(deliveryMethod !== '' &&

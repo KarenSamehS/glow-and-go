@@ -102,10 +102,7 @@ function balance(
 }
 
 /** Opens a chat with the customer and writes the text. Nothing is sent. */
-export function whatsappLink(
-  { contactPhone }: Pick<AdminOrder, 'contactPhone'>,
-  text: string,
-): string {
+export function whatsappLink(contactPhone: string, text: string): string {
   const number = contactPhone.replace(/\D/g, '');
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
