@@ -9,11 +9,16 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiConflictResponse, ApiNotFoundResponse } from '@nestjs/swagger';
+import {
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
 import { AdminOnly } from '../auth/admin-only';
 import type { AdminRequest } from '../auth/jwt.strategy';
 import { AdminOrderDto, OrderIdDto } from '../orders/admin-orders.dto';
 import { AdminOrdersService } from '../orders/admin-orders.service';
+import { ApiIdempotencyKey, IdempotencyKey } from '../orders/idempotency-key';
 import {
   AdminPaymentDto,
   AdminPaymentListDto,
@@ -22,6 +27,7 @@ import {
   DeleteOrderDto,
   ListPaymentsDto,
   PaymentIdDto,
+  RecordPaymentDto,
   RejectPaymentDto,
   ReopenPaymentDto,
   ScreenshotDto,
@@ -93,6 +99,27 @@ export class AdminPaymentsController {
     @Req() request: AdminRequest,
   ): Promise<AdminPaymentDto> {
     return this.payments.reopen(id, note, request.user.id);
+  }
+
+  /**
+   * Records a deposit or balance that was paid outside the site. It counts at
+   * once, so a deposit also puts the order in the next batch.
+   */
+  @Post('orders/:id/payments')
+  @ApiIdempotencyKey('payment')
+  @ApiNotFoundResponse({ description: 'There is no order with this id.' })
+  @ApiConflictResponse(CONFLICT)
+  @ApiUnprocessableEntityResponse({
+    description: 'This key was already used for a different payment.',
+  })
+  async record(
+    @Param() { id }: OrderIdDto,
+    @Body() { amountEgp }: RecordPaymentDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    await this.payments.record(id, amountEgp, idempotencyKey, request.user.id);
+    return this.orders.get(id);
   }
 
   /** Records money sent back to the customer by InstaPay. */

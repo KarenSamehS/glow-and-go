@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { AlertsService } from '../alerts/alerts.service';
 import { Decimal, formatMoney } from '../common/money';
@@ -16,6 +17,7 @@ import { type LockedOrder, lockOrder } from '../orders/lock-order';
 import { markDepositPaid } from '../orders/mark-deposit-paid';
 import { getOrderAmounts } from '../orders/order-amounts';
 import { getPaymentDue } from '../orders/payment-due';
+import { recordedPayment, setDeposit } from '../orders/recorded-payment';
 import { toOrderPayment } from '../orders/to-order-payment';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -164,21 +166,75 @@ export class PaymentsService {
     return this.review(id, async (tx, order, payment) => {
       refuseUnlessPending(payment.status);
       const { balanceEgp, paidEgp } = this.amounts(order);
-      if (!balanceEgp || confirmedEgp.gt(balanceEgp)) {
-        const most = formatMoney(Decimal.max(balanceEgp ?? 0, 0));
-        throw new ConflictException(
-          `No more than the balance can be confirmed: ${most} EGP.`,
-        );
-      }
+      refuseAboveBalance(confirmedEgp, balanceEgp);
       await setStatus(tx, payment, 'confirmed', adminId, {
         confirmedEgp,
         historyNote: `Received ${formatMoney(confirmedEgp)} EGP`,
       });
-      await markDepositPaid(
-        tx,
-        { ...order, paidEgp: paidEgp.add(confirmedEgp) },
-        adminId,
+      const nowPaidEgp = paidEgp.add(confirmedEgp);
+      if (isRecordedDeposit(payment) && order.status === 'quoted') {
+        await setDeposit(tx, order.id, nowPaidEgp);
+        order.depositEgp = nowPaidEgp;
+      }
+      await markDepositPaid(tx, { ...order, paidEgp: nowPaidEgp }, adminId);
+    });
+  }
+
+  /**
+   * Counts money that came outside the site, as if the customer had sent it and
+   * Karen had confirmed it. Before the order goes ahead it is the deposit,
+   * whatever the amount and also after the time to pay it. Later it is part of
+   * the balance. A repeat with the same key saves nothing.
+   */
+  async record(
+    orderId: number,
+    amount: string,
+    idempotencyKey: string,
+    adminId: number,
+  ): Promise<void> {
+    const amountEgp = new Decimal(amount);
+    await this.prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, orderId);
+      const first = order.payments.find(
+        (payment) => payment.idempotencyKey === idempotencyKey,
       );
+      if (first) {
+        if (first.confirmedEgp?.eq(amountEgp)) return;
+        throw new UnprocessableEntityException(
+          'This Idempotency-Key was already used for a different payment.',
+        );
+      }
+      if (order.status === 'requested') {
+        throw new ConflictException('Confirm the price first.');
+      }
+      if (order.payments.some(({ status }) => status === 'pending')) {
+        throw new ConflictException(
+          'A payment on this customer order is waiting. Check it first.',
+        );
+      }
+      const { balanceEgp, paidEgp } = this.amounts(order);
+      refuseAboveBalance(amountEgp, balanceEgp);
+
+      const isDeposit = order.status === 'quoted';
+      await tx.payment.create({
+        data: recordedPayment({
+          orderId,
+          type: isDeposit ? 'deposit' : 'balance',
+          expectedEgp: isDeposit ? order.depositEgp!.sub(paidEgp) : balanceEgp!,
+          amountEgp,
+          idempotencyKey,
+          adminId,
+        }),
+      });
+      if (isDeposit) {
+        const depositEgp = paidEgp.add(amountEgp);
+        await setDeposit(tx, orderId, depositEgp);
+        await markDepositPaid(
+          tx,
+          { ...order, depositEgp, paidEgp: depositEgp },
+          adminId,
+        );
+      }
     });
   }
 
@@ -215,7 +271,15 @@ export class PaymentsService {
         const canReopen =
           payment.type === 'deposit'
             ? ['quoted', 'deposit_paid']
-            : ['out_for_delivery', 'ready_for_pickup', 'delivered'];
+            : // Karen can record the rest before the customer is asked for it.
+              [
+                'deposit_paid',
+                'ordered',
+                'arrived',
+                'out_for_delivery',
+                'ready_for_pickup',
+                'delivered',
+              ];
         if (!canReopen.includes(order.status)) {
           throw new ConflictException(
             payment.type === 'deposit'
@@ -243,6 +307,14 @@ export class PaymentsService {
             order.depositEgp?.gt(stillPaidEgp)
           ) {
             await changeStatus(tx, order, 'quoted', { adminId, note });
+            if (isRecordedDeposit(payment)) {
+              // Back to the deposit that was asked for before.
+              await setDeposit(
+                tx,
+                order.id,
+                stillPaidEgp.add(payment.expectedEgp),
+              );
+            }
           } else if (order.status === 'delivered') {
             const before =
               order.deliveryMethod === 'pickup'
@@ -493,6 +565,22 @@ function refuseUnlessPending(status: PaymentStatus): void {
     throw new ConflictException(`This payment is already ${status}.`);
   }
 }
+
+function refuseAboveBalance(
+  amountEgp: Decimal,
+  balanceEgp: Decimal | null,
+): void {
+  if (!balanceEgp || amountEgp.gt(balanceEgp)) {
+    const most = formatMoney(Decimal.max(balanceEgp ?? 0, 0));
+    throw new ConflictException(
+      `No more than the balance can be confirmed: ${most} EGP.`,
+    );
+  }
+}
+
+/** True for a deposit that Karen typed. A customer's has a screenshot. */
+const isRecordedDeposit = (payment: LockedOrder['payments'][number]) =>
+  payment.type === 'deposit' && payment.screenshotId === null;
 
 /** True if the database refused a payment that is already there. */
 function isTaken(error: unknown): boolean {

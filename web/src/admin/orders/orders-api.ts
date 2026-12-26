@@ -191,6 +191,20 @@ export const removeItem = (
   itemId: number,
   removal: { removedQuantity: number; reason: RemovedReason },
 ) => sendToAdmin('POST', `/admin/orders/${id}/items/${itemId}/remove`, removal);
+/** Sending the same key again never counts the money twice. */
+export const recordPayment = (
+  id: number,
+  amountEgp: string,
+  idempotencyKey: string,
+) =>
+  callAdmin<AdminOrder>(`/admin/orders/${id}/payments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify({ amountEgp }),
+  });
 export const recordRefund = (
   id: number,
   refund: { amountEgp: string; reason: string; instapayReference: string },

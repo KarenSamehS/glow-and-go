@@ -191,7 +191,8 @@ describe('Orders added by the admin (e2e)', () => {
           {
             type: 'deposit',
             status: 'confirmed',
-            expectedEgp: '500.00',
+            // The usual deposit, which undoing this payment brings back.
+            expectedEgp: '723.00',
             confirmedEgp: '500.00',
             instapayReference: null,
             hasScreenshot: false,
@@ -233,6 +234,7 @@ describe('Orders added by the admin (e2e)', () => {
       await admin('post', `payments/${payments[0].id}/reopen`).expect(200);
       expect(await bodyOf(admin('get', `orders/${id}`))).toMatchObject({
         status: 'quoted',
+        price: { depositEgp: '723.00' },
         paidEgp: '0.00',
       });
       await admin('post', `payments/${payments[0].id}/confirm`, {
@@ -342,6 +344,180 @@ describe('Orders added by the admin (e2e)', () => {
 
   it('needs an Idempotency-Key', () =>
     admin('post', 'orders', ORDER).expect(400));
+
+  describe('POST /admin/orders/:id/payments', () => {
+    let batchId: number;
+    beforeAll(async () => {
+      const batch = await prisma.batch.create({
+        data: { name: 'Soonest', orderDate: new Date(Date.now() + 2 * DAY) },
+      });
+      batchId = batch.id;
+    });
+
+    const record = (id: number, amountEgp: string, key = randomUUID()) =>
+      admin('post', `orders/${id}/payments`, { amountEgp }).set(
+        'Idempotency-Key',
+        key,
+      );
+    const recorded = (id: number, amountEgp: string) =>
+      bodyOf(record(id, amountEgp).expect(201));
+    const undo = async (id: number) => {
+      const { payments } = (await bodyOf(
+        admin('get', `orders/${id}`),
+      )) as Added;
+      await admin('post', `payments/${payments.at(-1)!.id}/reopen`).expect(200);
+      return bodyOf(admin('get', `orders/${id}`));
+    };
+    /** One that still waits for its deposit, in no batch. */
+    const waiting = async () => {
+      const order = await added();
+      await admin('post', `orders/${order.id}/ask-deposit`).expect(200);
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { batchId: null },
+      });
+      return order;
+    };
+    const setStatus = (
+      id: number,
+      status: 'ordered' | 'out_for_delivery' | 'cancelled',
+    ) => prisma.order.update({ where: { id }, data: { status } });
+
+    it('counts a deposit, and puts the order in the next batch', async () => {
+      const order = await waiting();
+      const body = await recorded(order.id, '723');
+      expect(body).toMatchObject({
+        status: 'deposit_paid',
+        batch: { id: batchId },
+        paidEgp: '723.00',
+        balanceEgp: '1687.00',
+        payments: [
+          {
+            type: 'deposit',
+            status: 'confirmed',
+            confirmedEgp: '723.00',
+            instapayReference: null,
+            hasScreenshot: false,
+            reviewedBy: ADMIN.email,
+          },
+        ],
+      });
+      expect(await track(order)).toMatchObject({
+        status: 'deposit_paid',
+        balanceEgp: '1687.00',
+        paymentDue: null,
+      });
+    });
+
+    it('takes another amount as the deposit, until it is undone', async () => {
+      const { id } = await waiting();
+      const body = await recorded(id, '500');
+      expect(body).toMatchObject({
+        status: 'deposit_paid',
+        batch: { id: batchId },
+        price: { depositEgp: '500.00' },
+        balanceEgp: '1910.00',
+      });
+      expect(await undo(id)).toMatchObject({
+        status: 'quoted',
+        price: { depositEgp: '723.00' },
+        paidEgp: '0.00',
+        paymentInReview: true,
+      });
+    });
+
+    it('counts a deposit that came after the time to pay', async () => {
+      const { id } = await waiting();
+      await prisma.order.update({
+        where: { id },
+        data: { quoteExpiresAt: new Date(Date.now() - DAY) },
+      });
+      const body = await recorded(id, '723');
+      expect(body).toMatchObject({
+        status: 'deposit_paid',
+        price: { itemsTotalEgp: '2410.00' },
+      });
+    });
+
+    it.each(['ordered', 'out_for_delivery'] as const)(
+      'counts the rest while the order is %s',
+      async (status) => {
+        const { id } = await added({ depositPaidEgp: '500' });
+        await setStatus(id, status);
+        const body = await recorded(id, '1910');
+        expect(body).toMatchObject({
+          status,
+          balanceEgp: '0.00',
+          payments: [
+            { type: 'deposit' },
+            {
+              type: 'balance',
+              status: 'confirmed',
+              expectedEgp: '1910.00',
+              confirmedEgp: '1910.00',
+            },
+          ],
+        });
+        expect(await undo(id)).toMatchObject({
+          status,
+          balanceEgp: '1910.00',
+          paymentInReview: true,
+        });
+      },
+    );
+
+    it('takes no more than what is still owed', async () => {
+      const { id } = await added({ depositPaidEgp: '500' });
+      const refused = await record(id, '1910.01').expect(409);
+      expect(message(refused)).toBe(
+        'No more than the balance can be confirmed: 1910.00 EGP.',
+      );
+    });
+
+    it('waits until a payment from the customer is checked', async () => {
+      const { id } = await added({ depositPaidEgp: '500' });
+      await undo(id);
+      await record(id, '500').expect(409);
+    });
+
+    it('needs a price that is confirmed, and an order that goes on', async () => {
+      const { id } = await waiting();
+      await prisma.order.update({
+        where: { id },
+        data: { status: 'requested' },
+      });
+      await record(id, '100').expect(409);
+      await setStatus(id, 'cancelled');
+      await record(id, '100').expect(409);
+      expect(await prisma.payment.count({ where: { orderId: id } })).toBe(0);
+    });
+
+    it('counts once when it is sent twice', async () => {
+      const { id } = await waiting();
+      const key = randomUUID();
+      const both = await Promise.all([
+        record(id, '723', key),
+        record(id, '723', key),
+      ]);
+      expect(both.map(({ status }) => status)).toEqual([201, 201]);
+      expect(both[1].body).toMatchObject({ paidEgp: '723.00' });
+      await record(id, '800', key).expect(422);
+      expect(await prisma.payment.count({ where: { orderId: id } })).toBe(1);
+    });
+
+    it.each(['0', '-5', 'yes'])('refuses an amount of %s', async (amount) => {
+      const { id } = await waiting();
+      await record(id, amount).expect(400);
+    });
+
+    it('needs an order and an Idempotency-Key', async () => {
+      const { id } = await waiting();
+      await record(999_999, '100').expect(404);
+      await admin('post', `orders/${id}/payments`, {
+        amountEgp: '100',
+      }).expect(400);
+    });
+  });
 
   describe('POST /admin/orders/preview-price', () => {
     const prices = ({

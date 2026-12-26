@@ -27,6 +27,7 @@ import {
   skipDeposit,
 } from './orders-api.ts';
 import { PriceForm } from './PriceForm.tsx';
+import { RecordPayment } from './RecordPayment.tsx';
 import { RefundForm } from './RefundForm.tsx';
 
 /** What the order waits for now, with the button that does it. */
@@ -77,6 +78,7 @@ export function NextStep({ order }: { order: AdminOrder }) {
           onCancel={editing === 'price' ? stopEditing : undefined}
         />
         {changeCart && <div>{changeCart}</div>}
+        <RecordPayment order={order} />
         <CancelOrder order={order} />
       </>
     );
@@ -98,6 +100,7 @@ export function NextStep({ order }: { order: AdminOrder }) {
         )}
         {canChangePrice && <SkipDeposit order={order} />}
       </Waiting>
+      <RecordPayment order={order} />
       {canAskForDeposit && <AskForDeposit order={order} />}
       {canChangePrice && <CancelOrder order={order} />}
     </>
@@ -162,6 +165,12 @@ function Waiting({
               {Number(order.paidEgp) === 0 &&
                 ` by ${formatTime(price.expiresAt)}`}
               . You get it to check once it is sent.
+            </p>
+          )}
+          {order.batch === null && (
+            <p>
+              It is in no order yet. It goes into your next open order once the
+              deposit is confirmed or recorded, or if you choose no deposit.
             </p>
           )}
           {children}

@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { Decimal, formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
-import type { Prisma } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -18,6 +17,7 @@ import { changeStatus } from './change-status';
 import { lockOrder } from './lock-order';
 import { markDepositPaid } from './mark-deposit-paid';
 import { priceItems } from './price-items';
+import { recordedPayment } from './recorded-payment';
 import { saveOrderOnce } from './save-order-once';
 import { skipDeposit } from './skip-deposit';
 
@@ -116,7 +116,13 @@ export class AddOrdersService {
           await changeStatus(tx, saved, 'quoted', { adminId });
           if (paidEgp.gt(0)) {
             await tx.payment.create({
-              data: paidDeposit(saved.id, paidEgp, adminId, now),
+              data: recordedPayment({
+                orderId: saved.id,
+                type: 'deposit',
+                expectedEgp: depositEgp,
+                amountEgp: paidEgp,
+                adminId,
+              }),
             });
             await markDepositPaid(
               tx,
@@ -186,30 +192,4 @@ function checkItemNames({ cartUrl, items }: AddOrderDto): void {
   if (!cartUrl && items.some(({ sheinUrl }) => !sheinUrl)) {
     throw new BadRequestException('Send the SHEIN link of every item.');
   }
-}
-
-/** Already confirmed, because Karen saw the money before typing it. */
-function paidDeposit(
-  orderId: number,
-  amountEgp: Decimal,
-  adminId: number,
-  now: Date,
-): Prisma.PaymentUncheckedCreateInput {
-  return {
-    orderId,
-    type: 'deposit',
-    status: 'confirmed',
-    expectedEgp: amountEgp,
-    confirmedEgp: amountEgp,
-    submittedAt: now,
-    reviewedById: adminId,
-    reviewedAt: now,
-    history: {
-      create: {
-        toStatus: 'confirmed',
-        changedById: adminId,
-        note: 'Recorded in the dashboard',
-      },
-    },
-  };
 }
