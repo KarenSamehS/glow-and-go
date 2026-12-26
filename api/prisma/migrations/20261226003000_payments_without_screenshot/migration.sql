@@ -1,3 +1,3 @@
 -- AlterTable
--- A payment Karen records herself has no screenshot.
+-- A payment recorded in the dashboard has no screenshot.
 ALTER TABLE "payments" ALTER COLUMN "screenshot_id" DROP NOT NULL;

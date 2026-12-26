@@ -76,6 +76,7 @@ export interface OrderPayment {
   status: PaymentStatus;
   expectedEgp: string;
   confirmedEgp: string | null;
+  /** Only on payments from when customers still typed it. */
   instapayReference: string | null;
   /** False for a payment that was recorded in the dashboard. */
   hasScreenshot: boolean;

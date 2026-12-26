@@ -60,7 +60,7 @@ One NestJS app serves both the API and the built site. In the code and the datab
 
 **The same request twice.** The form makes one `Idempotency-Key` and repeats it when it tries again. The same key returns the first order; the same key with other contents gets `422`. A test sends ten at once and expects one order. → [`idempotency-key.ts`](api/src/orders/idempotency-key.ts)
 
-**One transfer, one payment.** A partial unique index in PostgreSQL stops an InstaPay reference from being used twice, unless its payment was rejected. The code checks first to give a clear answer, but the database has the last word. → [`schema.prisma`](api/prisma/schema.prisma)
+**One payment, counted once.** Payments use the same kind of key, one for each screenshot. A partial unique index in PostgreSQL refuses a second payment with that key on the same order, unless the first was rejected. The code checks first to give a clear answer, but the database has the last word. → [`schema.prisma`](api/prisma/schema.prisma)
 
 **Emails that cannot get lost.** An alert is saved in the same transaction as the order it is about, then sent in the background, with up to six tries over about nine hours. Two servers never send the same one: each claims an alert in the database first. → [`alerts.service.ts`](api/src/alerts/alerts.service.ts)
 

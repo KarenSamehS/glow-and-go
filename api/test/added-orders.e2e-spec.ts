@@ -47,7 +47,7 @@ class SilentSender extends EmailSender {
   async send(): Promise<void> {}
 }
 
-/** Customer orders that Karen adds herself, with their price and deposit. */
+/** Customer orders that Karen adds, with their price and deposit. */
 describe('Orders added by the admin (e2e)', () => {
   let app: NestExpressApplication<Server>;
   let prisma: PrismaClient;
@@ -146,7 +146,7 @@ describe('Orders added by the admin (e2e)', () => {
       expect(quoteExpiresAt!.getTime() - quotedAt!.getTime()).toBe(DAY);
     });
 
-    it('sends no email, because Karen added it herself', async () => {
+    it('sends no email, because Karen already knows', async () => {
       const { id } = await added();
       expect(await prisma.emailAlert.count({ where: { orderId: id } })).toBe(0);
     });

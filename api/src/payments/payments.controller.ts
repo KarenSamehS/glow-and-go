@@ -17,6 +17,7 @@ import {
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { minutes, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { ApiIdempotencyKey, IdempotencyKey } from '../orders/idempotency-key';
 import {
   SubmitPaymentDto,
   SubmitPaymentFormDto,
@@ -45,6 +46,7 @@ export class PaymentsController {
       },
     }),
   )
+  @ApiIdempotencyKey('payment')
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: SubmitPaymentFormDto })
   @ApiNotFoundResponse({
@@ -53,15 +55,21 @@ export class PaymentsController {
   })
   @ApiConflictResponse({
     description:
-      'Nothing is due now, a payment is already waiting, or the reference was used. The message says which.',
+      'Nothing is due now, or another payment is already waiting. The message says which.',
   })
   @ApiPayloadTooLargeResponse({ description: 'The image is above 5 MB.' })
   @ApiTooManyRequestsResponse({ description: 'Too many requests. Try later.' })
   submit(
     @Param('number') orderNumber: string,
+    @IdempotencyKey() idempotencyKey: string,
     @Body() body: SubmitPaymentDto,
     @UploadedFile() screenshot?: { buffer: Buffer },
   ): Promise<SubmittedPaymentDto> {
-    return this.payments.submit(orderNumber, body, screenshot?.buffer);
+    return this.payments.submit(
+      orderNumber,
+      body,
+      idempotencyKey,
+      screenshot?.buffer,
+    );
   }
 }

@@ -11,6 +11,7 @@ import {
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiTooManyRequestsResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { minutes, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ChooseDeliveryDto, OrderNumberDto } from './choose-delivery.dto';
@@ -51,7 +52,10 @@ export class OrdersController {
   /** Sends an order request and returns its order number. */
   @Post()
   @Throttle({ default: { limit: 10, ttl: minutes(10) } })
-  @ApiIdempotencyKey()
+  @ApiIdempotencyKey('order')
+  @ApiUnprocessableEntityResponse({
+    description: 'This key was already used for a different order.',
+  })
   // Swagger would otherwise fill in both the cart and the items.
   @ApiBody({
     type: CreateOrderDto,

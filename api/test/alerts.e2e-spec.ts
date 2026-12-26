@@ -138,12 +138,13 @@ describe('Email alerts (e2e)', () => {
 
   it('tells Karen about a payment to check, once', async () => {
     const order = await orderMaker(prisma, () => rateId).priced();
+    const key = randomUUID();
     for (let i = 0; i < 2; i++) {
       await request(app.getHttpServer())
         .post(`/api/v1/orders/${order.orderNumber}/payments`)
+        .set('Idempotency-Key', key)
         .field('phone', PHONE)
         .field('type', 'deposit')
-        .field('instapayReference', 'ALERT123')
         .attach('screenshot', Buffer.from('89504e470d0a1a0a', 'hex'), 'a.png')
         .expect(201);
     }

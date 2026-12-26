@@ -55,7 +55,9 @@ export function apiCaller(baseUrl: string, token?: string): Call {
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(body !== undefined &&
           !isForm && { 'Content-Type': 'application/json' }),
-        ...(path === '/orders' && { 'Idempotency-Key': randomUUID() }),
+        ...((path === '/orders' || isForm) && {
+          'Idempotency-Key': randomUUID(),
+        }),
       },
       body: isForm || body === undefined ? body : JSON.stringify(body),
     });
@@ -153,7 +155,6 @@ export async function fillDemo(
     const form = new FormData();
     form.set('phone', order.phone);
     form.set('type', type);
-    form.set('instapayReference', `DEMO-${order.id}-${type}`);
     form.set('screenshot', new Blob([RECEIPT]), 'receipt.png');
     return customer('POST', `/orders/${order.number}/payments`, form);
   };

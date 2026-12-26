@@ -185,7 +185,7 @@ function checkItemNames({ cartUrl, items }: AddOrderDto): void {
   }
 }
 
-/** Already confirmed, because Karen saw the money before she typed it. */
+/** Already confirmed, because Karen saw the money before typing it. */
 function paidDeposit(
   orderId: number,
   amountEgp: Decimal,

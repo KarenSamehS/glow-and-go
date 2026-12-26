@@ -48,7 +48,7 @@ export class AddOrderItemDto extends IntersectionType(
   description?: string;
 }
 
-/** An order as Karen adds it. Unlike a customer, she sends the prices too. */
+/** An order as Karen adds it. Unlike an order from a customer, it has prices. */
 export class AddOrderDto {
   @ApiProperty({ enum: City, enumName: 'City' })
   @IsEnum(City)

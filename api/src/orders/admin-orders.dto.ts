@@ -231,6 +231,7 @@ export class OrderPaymentDto {
   expectedEgp: string;
   /** What really arrived. Null unless it is confirmed. */
   confirmedEgp: string | null;
+  /** Null, except on payments from when customers still typed it. */
   instapayReference: string | null;
   /** False for a payment that was recorded in the dashboard. */
   hasScreenshot: boolean;

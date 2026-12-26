@@ -27,8 +27,9 @@ call "$api/admin/orders/$order/confirm-price" -H "$admin" -H "$json" \
 
 # The smallest PNG there is: one see-through dot.
 base64 -d > /tmp/screenshot.png <<< 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-call "$api/orders/$number/payments" -F phone=01012345678 -F type=deposit \
-  -F "instapayReference=TEST-$order-$(date +%s)" -F screenshot=@/tmp/screenshot.png |
+call "$api/orders/$number/payments" \
+  -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" -F phone=01012345678 -F type=deposit \
+  -F screenshot=@/tmp/screenshot.png |
   jq -e '.status == "pending" and .amountEgp == "396.00"'
 
 payment=$(call "$api/admin/orders/$order" -H "$admin" | jq -er '.payments[0].id')

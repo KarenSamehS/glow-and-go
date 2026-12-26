@@ -83,7 +83,7 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
 - **Links** must be https links on `shein.com` or its subdomains. A link from the SHEIN app's Share button (`onelink.shein.com/…?shc=…`) was checked and is accepted. A shared cart and a shared product have the same kind of link, so the app cannot tell them apart. To change the list, edit `api/src/orders/is-shein-link.ts`.
 - **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with the confirmed price of each, and any that were taken off.
-- **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
+- **To pay**, the customer sends a screenshot of the InstaPay transfer to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit, unless [it is skipped](#managing-an-order)), and when the order is out for delivery or ready for pickup (the balance).
 
@@ -105,7 +105,7 @@ Open <http://localhost:5173/admin> and log in with the account that `docker comp
 
 | Page            | What the owner does there                                                                                |
 | --------------- | -------------------------------------------------------------------------------------------------------- |
-| Customer orders | Finds them, enters a cart's items, confirms prices, moves orders along, sends refunds                    |
+| Customer orders | Finds and adds them, enters a cart's items, confirms prices, moves orders along, sends refunds           |
 | Payments        | Compares each screenshot with InstaPay, then confirms or rejects it                                      |
 | Orders          | Types the rate, the AED paid, the weight charges and notes, and sees what each one earned                |
 | Settings        | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
@@ -189,13 +189,22 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 **Deleting an order:** `DELETE /admin/orders/:id`, whatever its status. It removes the order for good, with its items, payments, screenshots, refunds, history and unsent emails. If a payment is waiting or confirmed, the API refuses unless `evenIfPaid=true` is sent, so a payment that has just arrived cannot disappear unseen. The dashboard sends it only after warning about that money. Two things follow:
 
 - The profit of the batch it was in changes, because its items no longer count.
-- The InstaPay references of its payments are forgotten, so the app would accept the same transfer again.
+- Its payments and screenshots are gone, so nothing shows that those transfers were already used.
 
 It is meant for trial orders and mistakes. To close a real order, cancel it, which keeps the record.
 
 **The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
 
 Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.
+
+### Orders the owner adds
+
+For a customer who ordered by message, the owner adds the order: **Add a customer order** in the dashboard, or `POST /admin/orders`. It takes what the order form takes, plus the prices that [confirming a price](#managing-an-order) takes, so the price is confirmed at once. With a cart link, the items are still typed in, each with a description. `POST /admin/orders/preview-price` works out the total before anything is saved.
+
+- **The deposit is paid:** send `depositPaidEgp`, any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid, and the order joins the next batch like any other. If it was a mistake, reopen the payment.
+- **The deposit is not paid:** leave it out. The customer has the usual time to pay the usual deposit on the tracking page, or the owner can [skip it](#managing-an-order).
+
+The customer tracks it with the order number and phone, as any other order. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
 
 ### Orders sent as a cart
 
@@ -236,7 +245,7 @@ For the owner only. Customers never see any of it.
 
 ## Payments
 
-Customers pay in the InstaPay app, then send the transaction reference and a screenshot. The owner compares it with InstaPay and confirms or rejects it. `PaymentsService` in `api/src/payments/` holds every rule.
+Customers pay in the InstaPay app, then send a screenshot. They type no reference number. The owner compares the screenshot with InstaPay and confirms or rejects it. `PaymentsService` in `api/src/payments/` holds every rule.
 
 | To do this                                    | Endpoint                             |
 | --------------------------------------------- | ------------------------------------ |
@@ -247,8 +256,9 @@ Customers pay in the InstaPay app, then send the transaction reference and a scr
 | Undo a mistaken confirm or reject             | `POST /admin/payments/:id/reopen`    |
 | Record money sent back                        | `POST /admin/orders/:id/refunds`     |
 
-- **One transfer counts once.** A reference can be used again only if its payment was rejected. The database enforces this too.
-- **One payment waits at a time.** Sending the same payment twice saves it once.
+- **Sending twice counts once.** Each payment needs an `Idempotency-Key` header, a random UUID that the page makes for each screenshot that is chosen and sends again if it repeats the request. A rejected payment can be sent again with the same key. The database enforces this too.
+- **One transfer used for two payments is not noticed.** The owner has to check in InstaPay that a transfer was not already counted. Until 26 December 2026 customers typed the InstaPay reference, and the app compared them. Those payments keep their reference, and the dashboard still shows it.
+- **One payment waits at a time** on each order.
 - **Part of a deposit** can be confirmed. The order then asks for the rest.
 - **Limits:** a payment is never confirmed above the balance, and a refund never goes above the money owed to the customer.
 - **Screenshots** must be JPEG, PNG or WebP images of 5 MB or less, checked by content.
