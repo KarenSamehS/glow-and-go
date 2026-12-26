@@ -79,17 +79,10 @@ function AddOrderForm({ settings }: { settings: Settings }) {
   const { control, formState, handleSubmit, register } = form;
   const { errors } = formState;
   const items = useFieldArray({ control, name: 'items' });
-  const [sending, typedItems, discountLimit, isDepositPaid, depositPaid] =
-    useWatch({
-      control,
-      name: [
-        'sending',
-        'items',
-        'discountLimit',
-        'isDepositPaid',
-        'depositPaid',
-      ],
-    });
+  const [sending, typedItems, discountLimit, deposit, depositPaid] = useWatch({
+    control,
+    name: ['sending', 'items', 'discountLimit', 'deposit', 'depositPaid'],
+  });
   const toPrice = itemsToPrice(typedItems);
   const price = usePricePreview({
     name: 'new',
@@ -109,7 +102,7 @@ function AddOrderForm({ settings }: { settings: Settings }) {
 
   const amount = (egp: string | number | undefined) =>
     egp === undefined ? '–' : formatEgp(egp);
-  const paidEgp = isDepositPaid ? readDeposit(depositPaid) : null;
+  const paidEgp = deposit === 'none' ? '0' : readDeposit(depositPaid ?? '');
   const leftEgp =
     totals && paidEgp !== null
       ? Number(totals.itemsTotalEgp) - Number(paidEgp)
@@ -243,22 +236,23 @@ function AddOrderForm({ settings }: { settings: Settings }) {
             amount={amount(totals?.itemsTotalEgp)}
             isTotal
           />
-          {!isDepositPaid && (
-            <AmountRow label="Deposit" amount={amount(totals?.depositEgp)} />
-          )}
           {leftEgp !== null && leftEgp >= 0 && (
             <AmountRow label="Left to pay" amount={formatEgp(leftEgp)} />
           )}
         </dl>
-        <label className="flex min-h-11 items-center gap-2.5 font-semibold">
-          <input
-            type="checkbox"
-            className="size-5.5 accent-burgundy"
-            {...register('isDepositPaid')}
-          />
-          The deposit is paid
-        </label>
-        {isDepositPaid ? (
+        <ChoiceField
+          label="Deposit"
+          options={[
+            { value: 'paid', label: 'Deposit paid' },
+            { value: 'none', label: 'No deposit for this customer' },
+          ]}
+          error={errors.deposit?.message}
+          {...register('deposit', {
+            validate: (value) =>
+              value !== '' || 'Choose if the deposit is paid',
+          })}
+        />
+        {deposit === 'paid' && (
           <Field
             label="How much was paid, in EGP"
             note="It can be any amount up to the total."
@@ -278,13 +272,11 @@ function AddOrderForm({ settings }: { settings: Settings }) {
               },
             })}
           />
-        ) : (
-          <p className="text-sm">
-            Without the tick, the customer has {settings.quoteHours} hours to
-            pay the deposit. If they don't need to pay one, add the order, then
-            choose "No deposit for this customer".
-          </p>
         )}
+        <p className="text-sm">
+          It goes into your next open order as soon as you add it. If none is
+          open, it goes into the next one you make.
+        </p>
         <AddProblem error={adding.error ?? price.error} />
         <button
           type="submit"

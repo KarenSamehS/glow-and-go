@@ -15,9 +15,11 @@ import type {
   PreviewAddedPriceDto,
 } from './add-order.dto';
 import { changeStatus } from './change-status';
+import { lockOrder } from './lock-order';
 import { markDepositPaid } from './mark-deposit-paid';
 import { priceItems } from './price-items';
 import { saveOrderOnce } from './save-order-once';
+import { skipDeposit } from './skip-deposit';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -32,8 +34,9 @@ export class AddOrdersService {
   ) {}
 
   /**
-   * Saves an order with its price already confirmed, and returns its id. No
-   * email is sent, because Karen knows about it.
+   * Saves an order with its price already confirmed and its deposit paid or
+   * skipped, so it joins the next batch at once. Returns its id. No email is
+   * sent, because Karen knows about it.
    */
   async add(
     order: AddOrderDto,
@@ -47,10 +50,8 @@ export class AddOrdersService {
       throw new BadRequestException("Type SHEIN's price of every item.");
     }
     const { itemsTotalEgp, depositEgp } = totals;
-    const paidEgp = order.depositPaidEgp
-      ? new Decimal(order.depositPaidEgp)
-      : null;
-    if (paidEgp?.gt(itemsTotalEgp)) {
+    const paidEgp = new Decimal(order.depositPaidEgp);
+    if (paidEgp.gt(itemsTotalEgp)) {
       throw new ConflictException(
         `The deposit cannot be more than the total: ${formatMoney(itemsTotalEgp)} EGP.`,
       );
@@ -79,7 +80,7 @@ export class AddOrdersService {
       // The delivery fee joins the total later, when the customer chooses.
       totalEgp: itemsTotalEgp,
       // What was really paid is this order's deposit, so it is paid in full.
-      depositEgp: paidEgp ?? depositEgp,
+      depositEgp: paidEgp.gt(0) ? paidEgp : depositEgp,
       quotedAt: now,
       quoteExpiresAt: new Date(now.getTime() + quoteHours * HOUR),
       items: {
@@ -113,7 +114,7 @@ export class AddOrdersService {
         this.prisma.$transaction(async (tx) => {
           const saved = await tx.order.create({ data: { ...fields, ...data } });
           await changeStatus(tx, saved, 'quoted', { adminId });
-          if (paidEgp) {
+          if (paidEgp.gt(0)) {
             await tx.payment.create({
               data: paidDeposit(saved.id, paidEgp, adminId, now),
             });
@@ -122,6 +123,8 @@ export class AddOrdersService {
               { ...saved, status: 'quoted', paidEgp },
               adminId,
             );
+          } else {
+            await skipDeposit(tx, await lockOrder(tx, saved.id), adminId);
           }
           return saved;
         }),

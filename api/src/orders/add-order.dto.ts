@@ -88,12 +88,12 @@ export class AddOrderDto {
 
   /**
    * The deposit the customer already paid, which can be any amount up to the
-   * total. Left out, the customer has the usual time to pay the usual deposit.
+   * total, or 0 for a customer who pays no deposit. It is never left out,
+   * because an order that waits for its deposit joins no batch.
    * @example '500'
    */
-  @MayBeLeftOut()
-  @IsDecimalText({ decimals: 2, max: MAX_DEPOSIT_EGP })
-  depositPaidEgp?: string;
+  @IsDecimalText({ decimals: 2, max: MAX_DEPOSIT_EGP, allowZero: true })
+  depositPaidEgp: string;
 }
 
 export class PreviewAddedItemDto extends NewItemPriceDto {

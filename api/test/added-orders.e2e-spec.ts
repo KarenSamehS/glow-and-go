@@ -33,6 +33,7 @@ const ORDER = {
   contactPhone: PHONE,
   city: 'alexandria',
   items: [DRESS, BAG],
+  depositPaidEgp: '0',
 };
 const CART_URL = 'https://onelink.shein.com/65/abc123def456?shc=2_AbCdEfGh';
 
@@ -52,6 +53,7 @@ describe('Orders added by the admin (e2e)', () => {
   let app: NestExpressApplication<Server>;
   let prisma: PrismaClient;
   let token: string;
+  let batchId: number;
 
   beforeAll(async () => {
     let url: string;
@@ -63,6 +65,10 @@ describe('Orders added by the admin (e2e)', () => {
     await prisma.setting.createMany({
       data: Object.entries(SETTINGS).map(([key, value]) => ({ key, value })),
     });
+    const batch = await prisma.batch.create({
+      data: { name: 'Next', orderDate: new Date(Date.now() + 7 * DAY) },
+    });
+    batchId = batch.id;
     app = await startTestApp(url, { emailSender: new SilentSender() });
     token = await logIn(app);
   });
@@ -91,15 +97,15 @@ describe('Orders added by the admin (e2e)', () => {
   const message = (response: { body: unknown }) =>
     (response.body as { message: unknown }).message;
 
-  describe('without a deposit yet', () => {
-    it('is priced, and waits for the deposit like any other order', async () => {
+  describe('with no deposit', () => {
+    it('goes ahead at once, and everything is paid at the end', async () => {
       const order = await added();
       expect(order).toMatchObject({
-        status: 'quoted',
+        status: 'deposit_paid',
         contactPhone: '+201012345678',
         cartUrl: null,
-        batch: null,
-        price: { itemsTotalEgp: '2410.00', depositEgp: '723.00' },
+        batch: { id: batchId },
+        price: { itemsTotalEgp: '2410.00', depositEgp: '0.00' },
         paidEgp: '0.00',
         balanceEgp: '2410.00',
         payments: [],
@@ -130,8 +136,19 @@ describe('Orders added by the admin (e2e)', () => {
             toStatus: 'quoted',
             changedBy: ADMIN.email,
           },
+          { toStatus: 'deposit_paid', note: 'No deposit needed' },
         ],
       });
+      expect(await track(order)).toMatchObject({
+        status: 'deposit_paid',
+        balanceEgp: '2410.00',
+        paymentDue: null,
+      });
+    });
+
+    it('can be asked for the usual deposit after all', async () => {
+      const order = await added();
+      await admin('post', `orders/${order.id}/ask-deposit`).expect(200);
       expect(await track(order)).toMatchObject({
         status: 'quoted',
         paymentDue: { type: 'deposit', amountEgp: '723.00' },
@@ -162,14 +179,6 @@ describe('Orders added by the admin (e2e)', () => {
   });
 
   describe('with a deposit that is paid', () => {
-    let batchId: number;
-    beforeAll(async () => {
-      const batch = await prisma.batch.create({
-        data: { name: 'Next', orderDate: new Date(Date.now() + 7 * DAY) },
-      });
-      batchId = batch.id;
-    });
-
     it('goes ahead, and the rest is the total less what was paid', async () => {
       const order = await added({ depositPaidEgp: '500' });
       expect(order).toMatchObject({
@@ -259,7 +268,7 @@ describe('Orders added by the admin (e2e)', () => {
 
     it('keeps the cart link and what each item is', async () => {
       expect(await added(CART)).toMatchObject({
-        status: 'quoted',
+        status: 'deposit_paid',
         cartUrl: CART_URL,
         // Both items at SHEIN's price, before the extra for the bag.
         estimatedItemsEgp: '2310.00',
@@ -323,7 +332,7 @@ describe('Orders added by the admin (e2e)', () => {
       'a heavy item without a price',
       { items: [{ ...BAG, unitPriceEgp: undefined }] },
     ],
-    ['a deposit of 0', { depositPaidEgp: '0' }],
+    ['no word on the deposit', { depositPaidEgp: undefined }],
     ['a deposit that is not a number', { depositPaidEgp: 'yes' }],
   ])('refuses %s', async (_name, change) => {
     const before = await prisma.order.count();
