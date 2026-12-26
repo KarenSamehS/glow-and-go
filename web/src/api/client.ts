@@ -6,11 +6,18 @@ export class ApiError extends Error {
   readonly status: number;
   /** Why, in a sentence that can be shown, if the API gave one. */
   readonly reason: string | null;
+  /** What is wrong with single fields, in the API's own words. */
+  readonly mistakes: string[];
 
-  constructor(status: number, reason: string | null = null) {
+  constructor(
+    status: number,
+    reason: string | null = null,
+    mistakes: string[] = [],
+  ) {
     super(`The API answered ${status}.`);
     this.status = status;
     this.reason = reason;
+    this.mistakes = mistakes;
   }
 }
 
@@ -34,19 +41,23 @@ export async function callApi<T>(
     signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await readReason(response));
+    throw await readError(response);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
-/** Lists of messages are about single fields, in the API's own words. */
-async function readReason(response: Response): Promise<string | null> {
+async function readError(response: Response): Promise<ApiError> {
+  const { status } = response;
   try {
     const { message } = (await response.json()) as { message?: unknown };
-    return typeof message === 'string' ? message : null;
+    // A list of messages is about single fields.
+    if (Array.isArray(message)) {
+      return new ApiError(status, null, message.map(String));
+    }
+    return new ApiError(status, typeof message === 'string' ? message : null);
   } catch {
-    return null;
+    return new ApiError(status);
   }
 }
 
