@@ -164,7 +164,10 @@ function Waiting({
               deposit to pay
               {Number(order.paidEgp) === 0 &&
                 ` by ${formatTime(price.expiresAt)}`}
-              . You get it to check once it is sent.
+              .{' '}
+              {order.contactPhone === null
+                ? 'Record it once they pay you.'
+                : 'You get it to check once it is sent.'}
             </p>
           )}
           {order.batch === null && (
@@ -222,8 +225,9 @@ function Waiting({
           <p>
             {order.contactName} pays{' '}
             {Number(order.paidEgp) > 0 && 'the remaining '}
-            {formatEgp(balance)} now. Once you confirm the payment, you can mark
-            it delivered.
+            {formatEgp(balance)} now. Once you{' '}
+            {order.contactPhone === null ? 'record' : 'confirm'} the payment,
+            you can mark it delivered.
           </p>
         </Step>
       ) : (
@@ -259,8 +263,9 @@ function Arrived({ order }: { order: AdminOrder }) {
           <ArrivalForm order={order} />
         ) : (
           <p>
-            {order.contactName} chooses on the Track order page. If they told
-            you by message, choose it for them under Change details.
+            {order.contactPhone === null
+              ? `Ask ${order.contactName}, then choose it for them under Change details.`
+              : `${order.contactName} chooses on the Track order page. If they told you by message, choose it for them under Change details.`}
           </p>
         )}
       </Step>

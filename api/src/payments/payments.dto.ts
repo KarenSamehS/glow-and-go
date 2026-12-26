@@ -152,7 +152,7 @@ export class PaymentOrderDto {
   status: OrderStatus;
 
   contactName: string;
-  contactPhone: string;
+  contactPhone: string | null;
   /** Money sent back on this order so far. */
   refundedEgp: string;
 }

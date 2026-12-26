@@ -78,7 +78,11 @@ describe('Orders added by the admin (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  const admin = (method: 'get' | 'post' | 'delete', path: string, body = {}) =>
+  const admin = (
+    method: 'get' | 'post' | 'patch' | 'delete',
+    path: string,
+    body = {},
+  ) =>
     request(app.getHttpServer())
       [method](`/api/v1/admin/${path}`)
       .set('Authorization', token)
@@ -283,6 +287,50 @@ describe('Orders added by the admin (e2e)', () => {
 
     it('needs to know what each item is', async () => {
       await add({ ...CART, items: [DRESS] }).expect(400);
+    });
+  });
+
+  describe('without a mobile number', () => {
+    const track = (orderNumber: string, phone: unknown) =>
+      request(app.getHttpServer())
+        .post('/api/v1/orders/track')
+        .send({ orderNumber, phone });
+
+    it('goes ahead, but nobody can track it', async () => {
+      const order = await added({ contactPhone: undefined });
+      expect(order).toMatchObject({
+        status: 'deposit_paid',
+        batch: { id: batchId },
+        contactPhone: null,
+      });
+      for (const phone of ['', ' ', '0', 'null', 'undefined', PHONE]) {
+        expect((await track(order.orderNumber, phone)).status).toBe(404);
+      }
+      for (const phone of [null, undefined]) {
+        expect((await track(order.orderNumber, phone)).status).toBe(400);
+      }
+      expect(
+        await bodyOf(admin('get', `orders?search=${order.orderNumber}`)),
+      ).toMatchObject({ orders: [{ contactPhone: null }] });
+    });
+
+    it('can be tracked once the number is added', async () => {
+      const { id, orderNumber } = await added({ contactPhone: undefined });
+      await admin('patch', `orders/${id}`, { contactPhone: PHONE }).expect(200);
+      expect((await track(orderNumber, PHONE)).status).toBe(200);
+    });
+
+    it('lists its payment', async () => {
+      const { id } = await added({
+        contactPhone: undefined,
+        depositPaidEgp: '500',
+      });
+      const { payments } = (await bodyOf(admin('get', 'payments'))) as {
+        payments: { order: { id: number } }[];
+      };
+      expect(payments.find(({ order }) => order.id === id)).toMatchObject({
+        order: { contactPhone: null },
+      });
     });
   });
 

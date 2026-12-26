@@ -22,7 +22,8 @@ export interface OrderSummary {
   quoteExpired: boolean;
   paymentInReview: boolean;
   contactName: string;
-  contactPhone: string;
+  /** Null if the owner added the order without one. */
+  contactPhone: string | null;
   city: City;
   deliveryMethod: DeliveryMethod | null;
   batch: { id: number; name: string } | null;
@@ -177,7 +178,8 @@ export const saveCartItems = (id: number, items: CartItem[]) =>
 export const changeOrder = (
   id: number,
   change: Partial<
-    Pick<AdminOrder, 'contactName' | 'contactPhone' | 'city'> & {
+    Pick<AdminOrder, 'contactName' | 'city'> & {
+      contactPhone: string;
       deliveryMethod: DeliveryMethod;
       address: string;
       courierFeeEgp: string;

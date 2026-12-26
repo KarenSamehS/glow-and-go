@@ -206,7 +206,7 @@ For a customer who ordered by message, the owner adds the order: **Add a custome
 - **The deposit is paid:** any amount up to the total. It is saved as a confirmed payment without a screenshot, and that amount becomes the order's deposit. The balance is then the total less what was really paid. If it was a mistake, undo the payment, which brings back the usual deposit.
 - **No deposit for this customer:** `0`. It is the same as [skipping the deposit](#managing-an-order) of an order from the site, and can be undone in the same way.
 
-The customer tracks it with the order number and phone, as any other order. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
+The customer tracks it with the order number and phone, as any other order. The phone can be left out, and added later under **Change details**. Until then nobody can track the order, so the owner records its payments and chooses delivery or pickup. No email is sent about it. It needs an `Idempotency-Key`, so sending it twice adds one order.
 
 ### Orders sent as a cart
 

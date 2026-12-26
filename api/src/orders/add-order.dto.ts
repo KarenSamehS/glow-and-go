@@ -59,11 +59,13 @@ export class AddOrderDto {
   contactName: string;
 
   /**
-   * An Egyptian mobile number. The customer tracks the order with it.
+   * An Egyptian mobile number. The customer tracks the order with it, so
+   * without one they cannot. It can be added later.
    * @example '01012345678'
    */
+  @MayBeLeftOut()
   @IsEgyptianMobile()
-  contactPhone: string;
+  contactPhone?: string;
 
   /** The link of the customer's SHEIN cart. Its items are still needed. */
   @MayBeLeftOut()

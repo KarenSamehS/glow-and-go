@@ -779,6 +779,42 @@ describe('Recording a payment', () => {
   });
 });
 
+describe('A customer order without a mobile number', () => {
+  it('offers no WhatsApp message, and takes the number later', async () => {
+    const { changes } = open(
+      pricedOrder({ status: 'arrived', contactPhone: null }),
+      { 'PATCH /admin/orders/1': {} },
+    );
+    expect(await screen.findByText('No mobile number')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open WhatsApp' })).toBeNull();
+    expect(screen.getByText(/can't track this order/)).toBeVisible();
+
+    await userEvent.click(await button('Change details'));
+    // The rest can change while there is still no number.
+    await retype(screen.getByLabelText('Name'), 'Mariam Adel');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0].body).toEqual({ contactName: 'Mariam Adel' });
+
+    await userEvent.click(await button('Change details'));
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01012345678');
+    await userEvent.click(await button('Save details'));
+    await waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes[1].body).toEqual({ contactPhone: '01012345678' });
+  });
+
+  it('cannot lose a number it has', async () => {
+    const { changes } = open(pricedOrder());
+    await userEvent.click(await button('Change details'));
+    await userEvent.clear(screen.getByLabelText('Mobile number'));
+    await userEvent.click(await button('Save details'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mobile number')).toBeInvalid(),
+    );
+    expect(changes).toHaveLength(0);
+  });
+});
+
 describe('The customer', () => {
   it('sends only what was changed', async () => {
     const { changes } = open(pricedOrder(), { 'PATCH /admin/orders/1': {} });

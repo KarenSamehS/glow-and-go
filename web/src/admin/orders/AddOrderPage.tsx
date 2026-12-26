@@ -143,10 +143,13 @@ function AddOrderForm({ settings }: { settings: Settings }) {
             <Field
               label="Mobile number"
               type="tel"
+              note="You can leave it empty and add it later. Until then they can't track the order."
               autoComplete="off"
               placeholder="01012345678"
               error={errors.phone?.message}
-              {...register('phone', { validate: rules.phone })}
+              {...register('phone', {
+                validate: (typed) => typed.trim() === '' || rules.phone(typed),
+              })}
             />
           </div>
           <ChoiceField

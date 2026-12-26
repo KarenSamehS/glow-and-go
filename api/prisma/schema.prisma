@@ -179,8 +179,9 @@ model Order {
   requestHash          String?        @map("request_hash")
   status               OrderStatus    @default(requested)
   contactName          String         @map("contact_name")
-  /// Always saved in one format, so 010... and +2010... match.
-  contactPhone         String         @map("contact_phone")
+  /// Always saved in one format, so 010... and +2010... match. Empty only on an
+  /// order that was added in the dashboard. Nobody can track it then.
+  contactPhone         String?        @map("contact_phone")
   city                 City
   /// Required for courier, otherwise empty.
   address              String?
