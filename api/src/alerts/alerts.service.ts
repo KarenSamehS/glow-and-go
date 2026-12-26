@@ -124,6 +124,7 @@ export class AlertsService implements OnApplicationBootstrap, OnModuleDestroy {
     return count === 1;
   }
 
+  /** Its order can be deleted meanwhile, so updateMany: it accepts no match. */
   private async send(sender: EmailSender, alert: EmailAlert): Promise<void> {
     const { id, subject, body, createdAt } = alert;
     try {
@@ -136,13 +137,13 @@ export class AlertsService implements OnApplicationBootstrap, OnModuleDestroy {
       this.logger[isLast ? 'error' : 'warn'](
         `Alert ${id} was not sent${isLast ? ', and will not be tried again' : ''}: ${lastError}`,
       );
-      await this.prisma.emailAlert.update({
+      await this.prisma.emailAlert.updateMany({
         where: { id },
         data: { lastError },
       });
       return;
     }
-    await this.prisma.emailAlert.update({
+    await this.prisma.emailAlert.updateMany({
       where: { id },
       data: { sentAt: new Date(), lastError: null },
     });

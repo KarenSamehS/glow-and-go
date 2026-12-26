@@ -183,6 +183,13 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 
 **An item is out of stock, wrong or damaged:** `POST /admin/orders/:id/items/:itemId/remove`. The total is worked out again. A deposit that was already paid stays the same, so the difference comes off the balance.
 
+**Deleting an order:** `DELETE /admin/orders/:id`, whatever its status. It removes the order for good, with its items, payments, screenshots, refunds, history and unsent emails. If a payment is waiting or confirmed, the API refuses unless `evenIfPaid=true` is sent, so a payment that has just arrived cannot disappear unseen. The dashboard sends it only after warning about that money. Two things follow:
+
+- The profit of the batch it was in changes, because its items no longer count.
+- The InstaPay references of its payments are forgotten, so the app would accept the same transfer again.
+
+It is meant for trial orders and mistakes. To close a real order, cancel it, which keeps the record.
+
 **The exchange rate:** an order keeps the rate from when it was requested. If a quote runs out, confirming the price again uses today's rate.
 
 Every change to an order locks it first (`api/src/orders/lock-order.ts`). Two clicks at the same moment then happen one after the other, and the second sees what the first did.

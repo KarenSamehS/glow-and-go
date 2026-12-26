@@ -24,6 +24,7 @@ import type {
   AdminPaymentDto,
   AdminPaymentListDto,
   CreateRefundDto,
+  DeleteOrderDto,
   ListPaymentsDto,
   ScreenshotDto,
   SubmitPaymentDto,
@@ -297,6 +298,43 @@ export class PaymentsService {
     });
   }
 
+  /**
+   * Deletes a customer order for good, with everything saved about it. This
+   * also frees the InstaPay references of its payments.
+   *
+   * If money was sent, the caller must say that it knows. A payment can arrive
+   * after Karen opened the page, and must not disappear unseen.
+   */
+  async deleteOrder(
+    orderId: number,
+    { evenIfPaid = false }: DeleteOrderDto,
+  ): Promise<void> {
+    const payments = await this.prisma.$transaction(async (tx) => {
+      const { payments, refunds } = await lockOrder(tx, orderId);
+      const hasMoney =
+        refunds.length > 0 ||
+        payments.some(({ status }) => status !== 'rejected');
+      if (hasMoney && !evenIfPaid) {
+        throw new ConflictException(
+          'The customer sent a payment for this customer order. Check it before you delete.',
+        );
+      }
+      const ofOrder = { where: { orderId } };
+      await tx.refund.deleteMany(ofOrder);
+      await tx.paymentHistory.deleteMany({ where: { payment: { orderId } } });
+      await tx.payment.deleteMany(ofOrder);
+      await tx.emailAlert.deleteMany(ofOrder);
+      await tx.orderStatusHistory.deleteMany(ofOrder);
+      await tx.orderItem.deleteMany(ofOrder);
+      await tx.order.delete({ where: { id: orderId } });
+      return payments;
+    });
+    // Only now, because a deletion that fails must keep its screenshots.
+    for (const { screenshotId } of payments) {
+      await this.deleteScreenshot(screenshotId);
+    }
+  }
+
   /** Changes one payment while its order is locked. */
   private async review(
     id: number,
@@ -400,12 +438,15 @@ export class PaymentsService {
     }
   }
 
-  /** An extra file does no harm, so failing to delete one is only logged. */
+  /** The rest is already done by now, so failing to delete one is only logged. */
   private async deleteScreenshot(id: string): Promise<void> {
     try {
       await this.screenshots.delete(id);
     } catch (error) {
-      this.logger.warn(`Screenshot ${id} was not used or deleted.`, error);
+      this.logger.warn(
+        `Screenshot ${id} is not needed, but was not deleted.`,
+        error,
+      );
     }
   }
 }
