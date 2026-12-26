@@ -24,6 +24,7 @@ import {
   type BatchStatus,
   changeBatch,
 } from './batches-api.ts';
+import { DeleteBatch } from './DeleteBatch.tsx';
 import { ItemCosts } from './ItemCosts.tsx';
 import { NotesCard } from './NotesCard.tsx';
 import { ProfitCard } from './ProfitCard.tsx';
@@ -104,6 +105,9 @@ function OneBatch({ batch }: { batch: Batch }) {
             </div>
           )}
         </Loaded>
+      </div>
+      <div className="mt-6">
+        <DeleteBatch batch={batch} />
       </div>
     </>
   );

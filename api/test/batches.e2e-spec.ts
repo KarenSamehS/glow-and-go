@@ -31,7 +31,11 @@ describe('Batches (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  const send = (method: 'get' | 'post' | 'patch', path = '', body = {}) =>
+  const send = (
+    method: 'get' | 'post' | 'patch' | 'delete',
+    path = '',
+    body = {},
+  ) =>
     request(app.getHttpServer())
       [method](`/api/v1/admin/batches${path}`)
       .set('Authorization', token)
@@ -148,6 +152,89 @@ describe('Batches (e2e)', () => {
         await send('post', `/${id}/orders`, body).expect(400);
       },
     );
+  });
+
+  describe('DELETE /admin/batches/:id', () => {
+    // Every open batch would count as the next one.
+    beforeEach(async () => {
+      await prisma.batch.updateMany({ data: { status: 'closed' } });
+    });
+
+    /** A batch with costs, and an order at each stage in it. */
+    async function fullBatch() {
+      const id = await createBatch();
+      const [quoted, paid, bought] = [
+        await orders.priced({ batchId: id }),
+        await orders.priced({ batchId: id, status: 'deposit_paid' }),
+        await orders.priced({ batchId: id, status: 'ordered' }),
+      ];
+      await send('patch', `/${id}/costs`, {
+        aedToEgp: '14',
+        items: [paid, bought].map(({ items }) => ({
+          id: items[0].id,
+          paidAed: '50',
+        })),
+      }).expect(200);
+      await send('post', `/${id}/weight-charges`, {
+        amountEgp: '300',
+        note: null,
+      }).expect(201);
+      return { id, quoted, paid, bought };
+    }
+
+    it('keeps its orders, and moves only the paid ones to the next batch', async () => {
+      const { id, quoted, paid, bought } = await fullBatch();
+      const other = await fullBatch();
+      const next = await createBatch({ ...JANUARY, orderDate: '2027-01-05' });
+
+      await send('delete', `/${id}`).expect(204);
+      expect(await prisma.batch.count({ where: { id } })).toBe(0);
+      expect(await prisma.weightCharge.count({ where: { batchId: id } })).toBe(
+        0,
+      );
+      expect(await batchOf(quoted.id)).toBeNull();
+      expect(await batchOf(paid.id)).toBe(next);
+      const kept = await prisma.order.findUniqueOrThrow({
+        where: { id: bought.id },
+        include: { items: true },
+      });
+      expect(kept).toMatchObject({ batchId: null, status: 'ordered' });
+      expect(kept.items).toHaveLength(2);
+      const paidPrices = (orderId: number) =>
+        prisma.orderItem.count({ where: { orderId, paidAed: { not: null } } });
+      expect(await paidPrices(paid.id)).toBe(0);
+      expect(await paidPrices(bought.id)).toBe(0);
+
+      // Another batch keeps everything.
+      expect(await batchOf(other.paid.id)).toBe(other.id);
+      expect(await paidPrices(other.bought.id)).toBe(1);
+      expect(
+        await prisma.weightCharge.count({ where: { batchId: other.id } }),
+      ).toBe(1);
+      await send('delete', `/${id}`).expect(404);
+    });
+
+    it('lets paid orders wait for a new batch, but not bought ones', async () => {
+      const { id, paid, bought } = await fullBatch();
+      await send('delete', `/${id}`).expect(204);
+      expect(await batchOf(paid.id)).toBeNull();
+      const next = await createBatch();
+      expect(await batchOf(paid.id)).toBe(next);
+      expect(await batchOf(bought.id)).toBeNull();
+      await request(app.getHttpServer())
+        .post(`/api/v1/admin/orders/${bought.id}/status`)
+        .set('Authorization', token)
+        .send({ status: 'arrived' })
+        .expect(200);
+    });
+
+    it('is only for the owner', async () => {
+      const id = await createBatch();
+      await request(app.getHttpServer())
+        .delete(`/api/v1/admin/batches/${id}`)
+        .expect(401);
+      expect(await prisma.batch.count({ where: { id } })).toBe(1);
+    });
   });
 
   describe('GET /admin/batches/:id/shopping-list', () => {

@@ -237,6 +237,12 @@ For the owner only. Customers never see any of it.
 | Add a weight charge. A batch can have many, and they add up | `POST /weight-charges`                |
 | Correct or delete a weight charge                           | `PATCH`, `DELETE /weight-charges/:id` |
 
+**Deleting a batch:** `DELETE /admin/batches/:id` removes it for good with its rate, weight charges and notes, whatever its status. Its orders are never deleted:
+
+- Orders whose deposit is paid but that are not bought yet join the next open batch, or wait for one.
+- Orders already bought from SHEIN keep their status and carry on, but in no batch, and never join another. So their profit is no longer shown.
+- The paid prices of its items are erased, because they were at the rate of this batch.
+
 - **The paid price** is for all the pieces of an item together, not for one piece.
 - **The rate** is what 1 AED cost, one for the whole batch. It is separate from the exchange rate that customers are priced at.
 - **The paid price in EGP** is worked out for each item and rounded to piasters. The total paid is those amounts added up, so the column always matches the profit.

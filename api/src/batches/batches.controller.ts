@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -44,6 +45,17 @@ export class BatchesController {
     @Body() body: ChangeBatchDto,
   ): Promise<BatchDto> {
     return this.batches.update(id, body);
+  }
+
+  /**
+   * Deletes the batch with its costs and notes, but never its orders. Paid ones
+   * that are not bought yet join the next open batch.
+   */
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiNotFoundResponse(NOT_FOUND)
+  async delete(@Param() { id }: BatchIdDto): Promise<void> {
+    await this.batches.delete(id);
   }
 
   /** Puts orders in the batch: all of them, or none if one cannot move. */
