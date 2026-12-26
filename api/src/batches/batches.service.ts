@@ -11,6 +11,7 @@ import type {
   ShoppingListDto,
 } from './batches.dto';
 
+const NO_BATCH = 'This order does not exist.';
 const WITH_COUNT = {
   _count: { select: { orders: true } },
 } satisfies Prisma.BatchInclude;
@@ -56,6 +57,38 @@ export class BatchesService {
         : update();
     });
     return toDto(await this.get(id));
+  }
+
+  /**
+   * Deletes a batch for good, with its rate, weight charges and notes. Its
+   * orders stay. The paid ones join the next batch or wait for one; the ones
+   * already bought from SHEIN keep their status and join none.
+   *
+   * What was paid for their items goes too, because it was at the rate of this
+   * batch and would count wrongly in another.
+   */
+  async delete(id: number): Promise<void> {
+    await this.prisma.$transaction((tx) =>
+      joinWaitingOrders(
+        tx,
+        async () => {
+          // Held until the end, so no order can join it meanwhile.
+          await tx.$queryRaw`SELECT 1 FROM batches WHERE id = ${id} FOR UPDATE`;
+          await tx.orderItem.updateMany({
+            where: { order: { batchId: id } },
+            data: { paidAed: null },
+          });
+          await tx.order.updateMany({
+            where: { batchId: id },
+            data: { batchId: null },
+          });
+          await tx.weightCharge.deleteMany({ where: { batchId: id } });
+          const { count } = await tx.batch.deleteMany({ where: { id } });
+          if (count === 0) throw new NotFoundException(NO_BATCH);
+        },
+        id,
+      ),
+    );
   }
 
   async addOrders(id: number, orderIds: number[]): Promise<BatchDto> {
@@ -107,7 +140,7 @@ export class BatchesService {
       where: { id },
       include: WITH_COUNT,
     });
-    if (!batch) throw new NotFoundException('This order does not exist.');
+    if (!batch) throw new NotFoundException(NO_BATCH);
     return batch;
   }
 }

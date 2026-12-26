@@ -1,5 +1,6 @@
 import { cairoDay } from '../common/cairo-day';
 import type { Prisma } from '../generated/prisma/client';
+import type { OrderStatus } from '../generated/prisma/enums';
 
 /** Any number that nothing else in the app locks. */
 const JOINING_LOCK = 7_110_001;
@@ -35,19 +36,23 @@ export async function joinNextBatch(
 
 /**
  * Makes a change that can give a new next batch, then puts every paid order
- * that has no batch in it.
+ * that has no batch in it. If the change deletes a batch, give its id: its
+ * orders are then locked too, and the paid ones join the next batch.
  */
 export async function joinWaitingOrders<T>(
   tx: Prisma.TransactionClient,
   changeBatch: () => Promise<T>,
+  deletedBatchId: number | null = null,
 ): Promise<T> {
   await holdJoining(tx);
   // Orders are locked before batches everywhere, so requests never wait for
   // each other.
-  const waiting = await tx.$queryRaw<{ id: number }[]>`
-    SELECT id FROM orders
-    WHERE status = 'deposit_paid' AND batch_id IS NULL
+  const locked = await tx.$queryRaw<{ id: number; status: OrderStatus }[]>`
+    SELECT id, status FROM orders
+    WHERE (status = 'deposit_paid' AND batch_id IS NULL)
+      OR batch_id = ${deletedBatchId}
     ORDER BY id FOR UPDATE`;
+  const waiting = locked.filter(({ status }) => status === 'deposit_paid');
   const changed = await changeBatch();
   const batch = await findNextBatch(tx);
   if (batch && waiting.length > 0) {

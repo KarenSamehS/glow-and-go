@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openDashboard, pricedOrder } from '../test-dashboard.tsx';
+import { openDashboard, pricedOrder, Refusal } from '../test-dashboard.tsx';
 import type { Batch, BatchItem, BatchProfit } from './batches-api.ts';
 
 const BATCHES = 'GET /admin/batches';
@@ -312,5 +312,45 @@ describe('The list of batches', () => {
     expect(
       screen.queryByRole('region', { name: 'Customer orders waiting' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Deleting a batch', () => {
+  const DELETE = 'DELETE /admin/batches/3';
+  const ask = async () =>
+    userEvent.click(
+      await screen.findByRole('button', { name: 'Delete this order' }),
+    );
+  const confirm = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }));
+
+  it('says what goes and what stays, then goes back to the list', async () => {
+    const { changes } = open({ [DELETE]: undefined });
+    await ask();
+    const question = screen.getByText(/Delete January for good/);
+    expect(question).toHaveTextContent('the AED you paid are erased');
+    expect(question).toHaveTextContent('Its customer orders are kept');
+    expect(changes).toHaveLength(0);
+    await confirm();
+    expect(
+      await screen.findByRole('heading', { name: 'Orders' }),
+    ).toBeVisible();
+    expect(changes.map(({ request }) => request)).toEqual([DELETE]);
+  });
+
+  it('does not mention customer orders when it has none', async () => {
+    open({ [BATCHES]: [{ ...january, orderCount: 0 }] });
+    await ask();
+    expect(screen.getByText(/Delete January for good/)).not.toHaveTextContent(
+      'customer orders',
+    );
+  });
+
+  it('stays and says so when it could not be deleted', async () => {
+    open({ [DELETE]: new Refusal(500) });
+    await ask();
+    await confirm();
+    expect(await screen.findByText(/There was no answer/)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'January' })).toBeVisible();
   });
 });

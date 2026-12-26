@@ -67,6 +67,10 @@ export const changeBatch = (
   change: Partial<Pick<Batch, 'name' | 'orderDate' | 'status' | 'notes'>>,
 ) => sendToAdmin('PATCH', `/admin/batches/${id}`, change);
 
+/** Its customer orders are kept. */
+export const deleteBatch = (id: number) =>
+  sendToAdmin('DELETE', `/admin/batches/${id}`);
+
 /** What is left out stays as it is, and `null` empties it. */
 export interface CostsChange {
   aedToEgp?: string | null;
