@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Outlet } from 'react-router';
 import { usePageStart } from '../layout/use-page-start.ts';
+import { NewVersion } from './NewVersion.tsx';
 import { orderNeeds } from './orders/orders-api.ts';
 import { Problem } from './parts/Problem.tsx';
 import { useChange } from './queries.ts';
@@ -80,6 +81,7 @@ export function DashboardLayout() {
       >
         <Outlet />
       </main>
+      <NewVersion />
     </div>
   );
 }

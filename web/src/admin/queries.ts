@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { ApiError } from '../api/client.ts';
+import { notAccepted } from './not-accepted.ts';
 import { callAdmin } from './session.ts';
 
 /** Something the dashboard reads. It is asked for again on every visit. */
@@ -38,10 +39,10 @@ export function useChange<Input = void, Answer = unknown>(
 /** Says what went wrong, and what to do about it. */
 export function problem(error: Error): string {
   if (error instanceof ApiError) {
-    if (error.reason && [404, 409].includes(error.status)) return error.reason;
-    if (error.status === 400) {
-      return 'This was not accepted. Check what you typed.';
+    if (error.reason && [400, 404, 409].includes(error.status)) {
+      return error.reason;
     }
+    if (error.status === 400) return notAccepted(error.mistakes);
     if (error.status === 401) return 'Log in again.';
     if (error.status === 429) return 'Too many tries. Wait a few minutes.';
   }

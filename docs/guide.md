@@ -111,6 +111,7 @@ Open <http://localhost:5173/admin> and log in with the account that `docker comp
 | Settings        | Changes the fees, the deposit, the discount limit, the InstaPay address and the customers' exchange rate |
 
 - **Prices:** typing another price marks the item as heavy, because the API takes typed prices only for heavy items. The API works out every total, so the page never disagrees with what is saved.
+- **A newer version** of the site can be put online while the dashboard is open. The page then asks for a refresh (`web/src/admin/NewVersion.tsx`), because the API may refuse what an older page sends.
 - **WhatsApp messages** are in `web/src/admin/orders/messages.ts`. The button opens WhatsApp with the text written; nothing is sent until the owner presses send. The link goes to the tracking page, where the customer types the order number and phone.
 - **The access token** is kept in memory only. A reload gets a new one with the refresh cookie.
 
