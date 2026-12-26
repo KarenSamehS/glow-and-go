@@ -159,6 +159,36 @@ describe('A batch and its profit', () => {
     });
   });
 
+  it('shows what each item cost in EGP as soon as it is saved', async () => {
+    let saved = {
+      ...profit,
+      aedToEgp: null as string | null,
+      items: [{ ...dress, paidAed: null, paidEgp: null } as BatchItem],
+    };
+    const { changes } = open({
+      [PROFIT]: () => saved,
+      [COSTS]: () => {
+        saved = { ...saved, aedToEgp: '14', items: [dress] };
+        return saved;
+      },
+    });
+    const card = await region('Items');
+    const save = card.getByRole('button', { name: 'Save' });
+    const inItem = () => within(card.getByRole('listitem'));
+    await userEvent.type(card.getByLabelText('1 AED cost you, in EGP'), '14');
+    await userEvent.type(card.getByLabelText('Paid for Item 1, in AED'), '140');
+    expect(inItem().getByText('–')).toBeVisible();
+    await userEvent.click(save);
+    expect(await inItem().findByText('1,960 EGP')).toBeVisible();
+    expect(save).toBeDisabled();
+
+    // What was saved is not sent again with the next change.
+    await userEvent.type(card.getByLabelText('Paid for Item 1, in AED'), '.5');
+    await userEvent.click(save);
+    await waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes[1].body).toEqual({ items: [{ id: 11, paidAed: '140.5' }] });
+  });
+
   it('empties a paid price that is cleared, and refuses a wrong one', async () => {
     const { changes } = open({ [COSTS]: {} });
     const card = await region('Items');

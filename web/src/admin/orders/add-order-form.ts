@@ -30,7 +30,8 @@ export interface AddOrderValues {
   phone: string;
   city: City | '';
   discountLimit: string;
-  isDepositPaid: boolean;
+  /** Empty until chosen. */
+  deposit: 'paid' | 'none' | '';
   depositPaid: string;
 }
 
@@ -48,7 +49,7 @@ export interface AddOrder {
     quantity: number;
   })[];
   discountLimitPercent: string;
-  depositPaidEgp?: string;
+  depositPaidEgp: string;
 }
 
 export const newAddedItem = (): AddItemValues => ({
@@ -69,7 +70,7 @@ export const emptyAddOrder = (discountLimit: string): AddOrderValues => ({
   phone: '',
   city: '',
   discountLimit,
-  isDepositPaid: false,
+  deposit: '',
   depositPaid: '',
 });
 
@@ -107,7 +108,11 @@ export function toAddOrder(
   values: AddOrderValues,
   prices: ConfirmPrice,
 ): AddOrder {
-  if (values.city === '') throw new Error('The city was not checked.');
+  const depositPaidEgp =
+    values.deposit === 'none' ? '0' : readDeposit(values.depositPaid);
+  if (values.city === '' || depositPaidEgp === null) {
+    throw new Error('The form was not checked.');
+  }
   const isCart = values.sending === 'cart';
   return {
     contactName: values.name.trim(),
@@ -129,8 +134,6 @@ export function toAddOrder(
       };
     }),
     discountLimitPercent: prices.discountLimitPercent,
-    depositPaidEgp: values.isDepositPaid
-      ? (readDeposit(values.depositPaid) ?? undefined)
-      : undefined,
+    depositPaidEgp,
   };
 }

@@ -68,6 +68,8 @@ async function fillDress() {
     '100',
   );
 }
+const chooseNoDeposit = () =>
+  userEvent.click(field(/^No deposit for this customer/));
 async function submit() {
   const button = screen.getByRole('button', { name: 'Add customer order' });
   await waitFor(() => expect(button).toBeEnabled());
@@ -92,13 +94,16 @@ describe('Adding a customer order', () => {
     ).toBeVisible();
   });
 
-  it('adds an order at the suggested price, without a deposit', async () => {
+  it('adds an order at the suggested price, with no deposit', async () => {
     const { changes } = await openForm();
     await fillCustomer();
     await fillDress();
     expect(await screen.findByText('1,650 EGP')).toBeVisible();
     expect(inItem(1).getByLabelText('Price in EGP')).toHaveValue('1650');
-    expect(screen.getByText('495 EGP')).toBeVisible();
+    await chooseNoDeposit();
+    // The total, and all of it is left to pay.
+    expect(screen.getAllByText('1,650 EGP')).toHaveLength(2);
+    expect(screen.getByText(/goes into your next open order/)).toBeVisible();
     await submit();
     // The new order opens.
     expect(
@@ -112,6 +117,7 @@ describe('Adding a customer order', () => {
           contactPhone: '01012345678',
           city: 'cairo',
           discountLimitPercent: '20',
+          depositPaidEgp: '0',
           items: [
             {
               sheinUrl: LINK,
@@ -124,17 +130,22 @@ describe('Adding a customer order', () => {
         },
       },
     ]);
-    expect(changes[0].body).not.toHaveProperty('depositPaidEgp');
     expect(changes[0].body).not.toHaveProperty('cartUrl');
   });
 
-  it('sends how much was paid once the deposit is ticked', async () => {
+  it('sends how much was paid, once one of the two is chosen', async () => {
     const { changes } = await openForm();
     await fillCustomer();
     await fillDress();
     await screen.findByText('1,650 EGP');
     expect(screen.queryByLabelText('How much was paid, in EGP')).toBeNull();
-    await userEvent.click(field('The deposit is paid'));
+    await submit();
+    expect(
+      await screen.findByText('Choose if the deposit is paid'),
+    ).toBeVisible();
+    expect(changes).toHaveLength(0);
+
+    await userEvent.click(field('Deposit paid'));
     await submit();
     expect(await screen.findByText('Type the amount in EGP')).toBeVisible();
     expect(changes).toHaveLength(0);
@@ -162,6 +173,7 @@ describe('Adding a customer order', () => {
     expect(inItem(1).getByLabelText('Heavy item')).toBeChecked();
     await userEvent.type(inItem(1).getByLabelText('Heavy extra in EGP'), '100');
     expect(await screen.findByText('2,100 EGP')).toBeVisible();
+    await chooseNoDeposit();
     await submit();
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toMatchObject({
@@ -190,6 +202,7 @@ describe('Adding a customer order', () => {
       '60',
     );
     expect(await screen.findByText('2,640 EGP')).toBeVisible();
+    await chooseNoDeposit();
     await submit();
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0].body).toMatchObject({
@@ -218,6 +231,7 @@ describe('Adding a customer order', () => {
     await openForm({ [ADD]: new Refusal(422) });
     await fillCustomer();
     await fillDress();
+    await chooseNoDeposit();
     await submit();
     expect(await screen.findByText(/was already added/)).toBeVisible();
   });

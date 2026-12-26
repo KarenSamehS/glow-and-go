@@ -4,6 +4,7 @@ import { readNumber, toTyped } from '../../common/read-number.ts';
 import { Field } from '../../layout/Field.tsx';
 import { card, cardTitle, mainButton } from '../../layout/styles.ts';
 import { Problem } from '../parts/Problem.tsx';
+import { SAVED } from '../parts/saved-form.ts';
 import { useChange } from '../queries.ts';
 import { type AdminOrder, recordRefund } from './orders-api.ts';
 
@@ -26,7 +27,7 @@ export function RefundForm({
   const saving = useChange(
     (refund: Parameters<typeof recordRefund>[1]) =>
       recordRefund(order.id, refund),
-    () => reset(),
+    () => reset(undefined, SAVED),
   );
   const readAmount = (typed: string) =>
     readNumber(typed, { max: owedEgp, decimals: 2 });

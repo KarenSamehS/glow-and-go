@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { card, cardTitle, lineButton } from '../../layout/styles.ts';
 import { Problem } from '../parts/Problem.tsx';
+import { SAVED } from '../parts/saved-form.ts';
 import { TextArea } from '../parts/TextArea.tsx';
 import { useChange } from '../queries.ts';
 import { type Batch, changeBatch } from './batches-api.ts';
@@ -15,7 +16,7 @@ export function NotesCard({ batch }: { batch: Batch }) {
   const { isDirty } = formState;
   const saving = useChange(async (typed: { notes: string }) => {
     await changeBatch(batch.id, { notes: typed.notes.trim() || null });
-    reset(typed);
+    reset(typed, SAVED);
   });
   return (
     <section aria-label="Notes" className={`${card} border-butter bg-butter`}>
