@@ -38,7 +38,9 @@ export function PaymentsPage() {
       <title>Payments | Glow &amp; Go</title>
       <h1 className={pageTitle}>Payments to check</h1>
       <p className="mt-2 mb-5">
-        Find each one in your InstaPay app before you confirm it.
+        Find each one in your InstaPay app before you confirm it. Check that you
+        have not already counted the same transfer for another payment, because
+        this page cannot tell.
       </p>
       <Loaded query={payments}>
         {(list) => {
@@ -110,8 +112,14 @@ function PaymentToCheck({ payment }: { payment: AdminPayment }) {
           </p>
         </div>
         <p className="wrap-anywhere">
-          Reference{' '}
-          <strong className="select-all">{payment.instapayReference}</strong>
+          {payment.instapayReference && (
+            <>
+              Reference{' '}
+              <strong className="select-all">
+                {payment.instapayReference}
+              </strong>
+            </>
+          )}
           <span className="block text-sm text-quiet">
             Sent {formatTime(payment.submittedAt)}
           </span>

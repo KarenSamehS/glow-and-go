@@ -75,7 +75,8 @@ export interface OrderPayment {
   status: PaymentStatus;
   expectedEgp: string;
   confirmedEgp: string | null;
-  instapayReference: string;
+  /** Only on payments from when customers still typed it. */
+  instapayReference: string | null;
   rejectNote: string | null;
   submittedAt: string;
   reviewedBy: string | null;

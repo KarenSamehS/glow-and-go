@@ -109,18 +109,19 @@ export function trackOrder(
   });
 }
 
-/** Sending the same payment again never counts it twice. */
+/** Sending the same key again never counts a payment twice. */
 export function sendPayment(
   { orderNumber, phone }: OrderLogin,
-  payment: { type: PaymentType; instapayReference: string; screenshot: File },
+  payment: { type: PaymentType; screenshot: File },
+  idempotencyKey: string,
 ): Promise<unknown> {
   const body = new FormData();
   body.set('phone', phone);
   body.set('type', payment.type);
-  body.set('instapayReference', payment.instapayReference);
   body.set('screenshot', payment.screenshot);
   return callApi(`/orders/${encodeURIComponent(orderNumber)}/payments`, {
     method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
     body,
   });
 }

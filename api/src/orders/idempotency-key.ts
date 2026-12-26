@@ -1,10 +1,9 @@
 import {
-  applyDecorators,
   BadRequestException,
   createParamDecorator,
   type ExecutionContext,
 } from '@nestjs/common';
-import { ApiHeader, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
+import { ApiHeader } from '@nestjs/swagger';
 import { isUUID } from 'class-validator';
 import type { Request } from 'express';
 
@@ -21,16 +20,11 @@ export const IdempotencyKey = createParamDecorator(
   },
 );
 
-export const ApiIdempotencyKey = () =>
-  applyDecorators(
-    ApiHeader({
-      name: HEADER,
-      required: true,
-      description:
-        'A new random UUID for each order, sent again unchanged if the request is repeated. A repeat returns the first order instead of making another.',
-      example: '3f0c8a52-6d0b-4c1e-9b7a-2f5d8e1a4c63',
-    }),
-    ApiUnprocessableEntityResponse({
-      description: 'This key was already used for a different order.',
-    }),
-  );
+/** `what` is what the request makes, such as "order". */
+export const ApiIdempotencyKey = (what: string) =>
+  ApiHeader({
+    name: HEADER,
+    required: true,
+    description: `A new random UUID for each ${what}, sent again unchanged if the request is repeated. A repeat returns the first ${what} instead of making another.`,
+    example: '3f0c8a52-6d0b-4c1e-9b7a-2f5d8e1a4c63',
+  });

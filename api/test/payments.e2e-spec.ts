@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,6 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { PrismaClient } from '../src/generated/prisma/client';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { bodyOf, createAdmin, logIn, startTestApp } from './test-app';
 import { createTestDatabase } from './test-database';
 import { DAY, orderMaker, payment, SETTINGS } from './test-orders';
@@ -55,24 +55,18 @@ describe('Payments (e2e)', () => {
     visitors++;
     return `10.1.${Math.floor(visitors / 250)}.${(visitors % 250) + 1}`;
   }
-  type Fields = Partial<
-    Record<'phone' | 'type' | 'instapayReference' | 'extra', string>
-  >;
+  type Fields = Partial<Record<'phone' | 'type' | 'key' | 'extra', string>>;
   function submit(
     { orderNumber }: { orderNumber: string },
-    fields: Fields = {},
+    { key = randomUUID(), ...fields }: Fields = {},
     file: Buffer | null = PNG,
     visitor = newVisitor(),
   ) {
     const post = request(app.getHttpServer())
       .post(`/api/v1/orders/${orderNumber}/payments`)
-      .set('X-Forwarded-For', visitor);
-    const all = {
-      phone: PHONE,
-      type: 'deposit',
-      instapayReference: newReference(),
-      ...fields,
-    };
+      .set('X-Forwarded-For', visitor)
+      .set('Idempotency-Key', key);
+    const all = { phone: PHONE, type: 'deposit', ...fields };
     for (const [name, value] of Object.entries(all)) {
       if (value !== undefined) void post.field(name, value);
     }
@@ -126,9 +120,7 @@ describe('Payments (e2e)', () => {
   describe('POST /orders/:number/payments', () => {
     it('saves a deposit that waits to be checked', async () => {
       const order = await orders.priced();
-      const body = await bodyOf(
-        submit(order, { instapayReference: ' 1234 5678 90ab ' }).expect(201),
-      );
+      const body = await bodyOf(submit(order).expect(201));
       expect(body).toEqual({
         type: 'deposit',
         status: 'pending',
@@ -137,7 +129,7 @@ describe('Payments (e2e)', () => {
       const [saved] = await paymentsOf(order.id);
       expect(saved).toMatchObject({
         status: 'pending',
-        instapayReference: '1234567890AB',
+        instapayReference: null,
         confirmedEgp: null,
         history: [{ fromStatus: null, toStatus: 'pending', changedById: null }],
       });
@@ -196,66 +188,51 @@ describe('Payments (e2e)', () => {
       expect(wrongPhone.body).toEqual(wrongNumber.body);
     });
 
-    it('accepts one reference once, but again after it was rejected', async () => {
-      const [first, second] = [await orders.priced(), await orders.priced()];
-      const instapayReference = newReference();
-      await submit(first, { instapayReference }).expect(201);
-      const files = readdirSync(folder).length;
-      const refused = await submit(second, {
-        instapayReference: instapayReference.toLowerCase(),
-      }).expect(409);
-      expect(message(refused)).toMatch(/reference/);
-      expect(readdirSync(folder)).toHaveLength(files);
-
-      const [{ id }] = await paymentsOf(first.id);
-      await admin('post', `payments/${id}/reject`, { note: 'x' }).expect(200);
-      await submit(first, { instapayReference }).expect(201);
-    });
-
-    it('accepts one reference once when two orders send it together', async () => {
-      const both = [await orders.priced(), await orders.priced()];
-      const instapayReference = newReference();
-      const files = readdirSync(folder).length;
-      const answers = await Promise.all(
-        both.map((order) => submit(order, { instapayReference })),
-      );
-      expect(statuses(answers)).toEqual([201, 409]);
-      expect(readdirSync(folder)).toHaveLength(files + 1);
-    });
-
     it('keeps one payment when the same one is sent several times', async () => {
       const order = await orders.priced();
-      const instapayReference = newReference();
+      const key = randomUUID();
       const files = readdirSync(folder).length;
       const answers = await Promise.all(
-        [1, 2, 3].map(() => submit(order, { instapayReference })),
+        [1, 2, 3].map(() => submit(order, { key })),
       );
       expect(statuses(answers)).toEqual([201, 201, 201]);
-      await submit(order, { instapayReference }).expect(201);
+      await submit(order, { key }).expect(201);
       expect(await paymentsOf(order.id)).toHaveLength(1);
       expect(readdirSync(folder)).toHaveLength(files + 1);
     });
 
-    it('knows its own payment when it is saved just after the order is read', async () => {
+    it('counts a deposit once when it is sent again after it was confirmed', async () => {
       const order = await orders.priced();
-      const instapayReference = newReference();
-      const { payment } = app.get(PrismaService);
-      const findFirst = payment.findFirst.bind(payment);
-      // The first request is about to check the reference. The second one is
-      // saved completely before that check runs.
-      const check = jest.spyOn(payment, 'findFirst').mockImplementationOnce(((
-        query: Parameters<typeof findFirst>[0],
-      ) =>
-        submit(order, { instapayReference })
-          .expect(201)
-          .then(() => findFirst(query))) as unknown as typeof findFirst);
-      try {
-        await submit(order, { instapayReference }).expect(201);
-        expect(check).toHaveBeenCalledTimes(2);
-      } finally {
-        check.mockRestore();
-      }
+      const key = randomUUID();
+      await submit(order, { key }).expect(201);
+      const [{ id }] = await paymentsOf(order.id);
+      // Only a part, so the order still asks for a deposit.
+      await admin('post', `payments/${id}/confirm`, {
+        confirmedEgp: '700',
+      }).expect(200);
+      const again = await bodyOf(submit(order, { key }).expect(201));
+      expect(again).toMatchObject({ status: 'confirmed' });
       expect(await paymentsOf(order.id)).toHaveLength(1);
+    });
+
+    it('accepts the same payment again after it was rejected', async () => {
+      const order = await orders.priced();
+      const key = randomUUID();
+      await submit(order, { key }).expect(201);
+      const [{ id }] = await paymentsOf(order.id);
+      await admin('post', `payments/${id}/reject`, { note: 'x' }).expect(200);
+      const again = await bodyOf(submit(order, { key }).expect(201));
+      expect(again).toMatchObject({ status: 'pending' });
+      expect(await paymentsOf(order.id)).toHaveLength(2);
+    });
+
+    it('never takes the payment of one order for that of another', async () => {
+      const both = [await orders.priced(), await orders.priced()];
+      const key = randomUUID();
+      for (const order of both) {
+        await submit(order, { key }).expect(201);
+        expect(await paymentsOf(order.id)).toHaveLength(1);
+      }
     });
 
     it('lets one payment wait at a time', async () => {
@@ -292,7 +269,7 @@ describe('Payments (e2e)', () => {
       ['a file above 5 MB', {}, Buffer.alloc(5 * 1024 * 1024 + 1), 413],
       ['no phone', { phone: undefined }, PNG, 400],
       ['an unknown type', { type: 'tip' }, PNG, 400],
-      ['a blank reference', { instapayReference: ' ' }, PNG, 400],
+      ['a key that is not a UUID', { key: '1' }, PNG, 400],
       ['an unknown field', { extra: '1' }, PNG, 400],
     ])('refuses %s', async (_name, fields, file, expected) => {
       const order = await orders.priced();
@@ -789,15 +766,19 @@ describe('Payments (e2e)', () => {
       },
     );
 
-    it('refuses while another payment waits, or reuses the reference', async () => {
-      const { order, id } = await withPending();
+    it('refuses while another payment waits, or the same one was sent again', async () => {
+      const order = await orders.priced();
+      const key = randomUUID();
+      await submit(order, { key }).expect(201);
+      const [{ id }] = await paymentsOf(order.id);
       await admin('post', `payments/${id}/reject`, { note: 'x' }).expect(200);
-      const other = await orders.priced();
-      const [{ instapayReference }] = await paymentsOf(order.id);
-      await submit(other, { instapayReference }).expect(201);
-      expect(message(await reopen(id).expect(409))).toMatch(/reference/);
-      await submit(order).expect(201);
+      await submit(order, { key }).expect(201);
       expect(message(await reopen(id).expect(409))).toMatch(/waiting/);
+      const again = (await paymentsOf(order.id))[1];
+      await admin('post', `payments/${again.id}/confirm`, {
+        confirmedEgp: '723',
+      }).expect(200);
+      expect(message(await reopen(id).expect(409))).toMatch(/sent again/);
     });
 
     it('refuses when the money was already sent back', async () => {

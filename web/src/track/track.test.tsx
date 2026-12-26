@@ -94,6 +94,7 @@ const ON_ITS_WAY: TrackedOrder = {
 type Answer = { status: number; body?: unknown } | 'no connection';
 interface Call {
   path: string;
+  key?: string;
   body: unknown;
 }
 
@@ -119,7 +120,8 @@ function fakeApi(order: TrackedOrder, ...answers: Answer[]) {
         ? reply(api.order)
         : reply({}, 404);
     }
-    api.sent.push({ path, body });
+    const key = new Headers(init.headers).get('Idempotency-Key') ?? undefined;
+    api.sent.push({ path, key, body });
     const answer = answers.shift();
     if (!answer) throw new Error(`The test did not expect ${path}.`);
     return answer === 'no connection'
@@ -259,7 +261,7 @@ describe('The order page', () => {
     fakeApi({ ...QUOTED, quoteExpired: true, paymentDue: null });
     open();
     expect(await heading('This price has expired')).toBeVisible();
-    expect(screen.queryByLabelText('InstaPay reference')).toBeNull();
+    expect(screen.queryByLabelText('Payment screenshot')).toBeNull();
     // An old price must not look like one that still counts.
     expect(document.body).not.toHaveTextContent('2,410 EGP');
   });
@@ -319,12 +321,8 @@ describe('The order page', () => {
 
 describe('Paying', () => {
   async function fillIn() {
-    await userEvent.type(
-      await screen.findByLabelText('InstaPay reference'),
-      'TEST 12345678',
-    );
     await userEvent.upload(
-      screen.getByLabelText('Payment screenshot'),
+      await screen.findByLabelText('Payment screenshot'),
       SCREENSHOT,
     );
   }
@@ -342,14 +340,10 @@ describe('Paying', () => {
     expect(await heading("We're checking your payment")).toBeVisible();
     expect(api.sent).toHaveLength(1);
     expect(api.sent[0].path).toBe('/api/v1/orders/GG-7K4M2Q/payments');
-    expect(api.sent[0].body).toMatchObject({
-      phone: LOGIN.phone,
-      type: 'deposit',
-      instapayReference: 'TEST 12345678',
-    });
-    expect((api.sent[0].body as { screenshot: File }).screenshot.name).toBe(
-      'paid.png',
-    );
+    expect(api.sent[0].key).toMatch(/^[0-9a-f-]{36}$/);
+    const { screenshot, ...rest } = api.sent[0].body as { screenshot: File };
+    expect(rest).toEqual({ phone: LOGIN.phone, type: 'deposit' });
+    expect(screenshot.name).toBe('paid.png');
   });
 
   it('asks for the balance once the order is on its way', async () => {
@@ -374,16 +368,14 @@ describe('Paying', () => {
     await screen.findByRole('button', { name: "I've paid 2,480 EGP" });
   });
 
-  it('needs a reference and a small enough image', async () => {
+  it('asks only for a small enough image', async () => {
     const api = fakeApi(QUOTED);
     open();
     await heading('Pay your deposit');
     await click(/I've paid/);
-    await waitFor(() =>
-      expect(screen.getByLabelText('InstaPay reference')).toBeInvalid(),
-    );
     const upload = screen.getByLabelText('Payment screenshot');
-    expect(upload).toBeInvalid();
+    await waitFor(() => expect(upload).toBeInvalid());
+    expect(screen.queryByRole('textbox')).toBeNull();
 
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', {
       type: 'image/png',
@@ -400,18 +392,17 @@ describe('Paying', () => {
     expect(api.sent).toHaveLength(0);
   });
 
-  it('explains a reference that was used before', async () => {
+  it('says so when the order changed in the meantime', async () => {
     fakeApi(QUOTED, { status: 409 });
     open();
     await fillIn();
     await click(/I've paid/);
-    expect(await screen.findByRole('alert')).toHaveTextContent('already used');
-    expect(screen.getByLabelText('InstaPay reference')).toHaveValue(
-      'TEST 12345678',
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'order has changed',
     );
   });
 
-  it('keeps what was typed after a lost connection', async () => {
+  it('sends the same payment again after a lost connection', async () => {
     const api = fakeApi(QUOTED, 'no connection', { status: 201 });
     open();
     await fillIn();
@@ -423,6 +414,21 @@ describe('Paying', () => {
     await click(/I've paid/);
     expect(await heading("We're checking your payment")).toBeVisible();
     expect(api.sent[1]).toEqual(api.sent[0]);
+  });
+
+  it('sends another screenshot as another payment', async () => {
+    const api = fakeApi(QUOTED, 'no connection', 'no connection');
+    open();
+    await fillIn();
+    await click(/I've paid/);
+    await screen.findByRole('alert');
+    await userEvent.upload(
+      screen.getByLabelText('Payment screenshot'),
+      new File(['x'], 'other.png', { type: 'image/png' }),
+    );
+    await click(/I've paid/);
+    await waitFor(() => expect(api.sent).toHaveLength(2));
+    expect(api.sent[1].key).not.toBe(api.sent[0].key);
   });
 
   it('shows why the last payment was rejected', async () => {

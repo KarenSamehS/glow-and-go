@@ -66,7 +66,7 @@ function PaymentRow({
         <Pill look={look}>{label}</Pill>
       </div>
       <p className="text-sm wrap-anywhere">
-        Reference {payment.instapayReference}
+        {payment.instapayReference && `Reference ${payment.instapayReference}`}
         <span className="block text-quiet">
           {formatTime(payment.submittedAt)}
         </span>

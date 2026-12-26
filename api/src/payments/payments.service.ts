@@ -34,8 +34,6 @@ import { ScreenshotStorage } from './screenshot-storage';
 
 const PAGE_SIZE = 20;
 const NO_PAYMENT = 'There is no payment with this id.';
-const REFERENCE_TAKEN =
-  'This InstaPay reference was already used. Check it, or contact us.';
 
 const WITH_ORDER = {
   reviewedBy: { select: { email: true } },
@@ -55,12 +53,16 @@ export class PaymentsService {
   ) {}
 
   /**
-   * Saves a customer's payment for Karen to check. Sending the same one again
-   * saves nothing and gives the same answer.
+   * Saves a customer's payment for Karen to check. A repeat with the same key
+   * saves nothing and returns the first one, unless Karen rejected it.
+   *
+   * Nothing here notices one InstaPay transfer that is used for two payments.
+   * Karen compares each payment with InstaPay before confirming it.
    */
   async submit(
     orderNumber: string,
     payment: SubmitPaymentDto,
+    idempotencyKey: string,
     file: Buffer | undefined,
   ): Promise<SubmittedPaymentDto> {
     const type = file && imageType(file);
@@ -75,9 +77,8 @@ export class PaymentsService {
       payment.phone,
     );
     // Checked first without the lock, so a refused payment uploads nothing.
-    const repeated = this.checkSubmission(order, payment);
+    const repeated = this.checkSubmission(order, payment.type, idempotencyKey);
     if (repeated) return repeated;
-    await this.refuseUsedReference(order.id, payment.instapayReference);
 
     const screenshotId = await this.saveScreenshot(file, type);
     let isSaved = false;
@@ -85,14 +86,18 @@ export class PaymentsService {
       const submitted = await this.prisma.$transaction(async (tx) => {
         // The upload took time, so check again, now that nothing can change.
         const locked = await lockOrder(tx, order.id);
-        const repeated = this.checkSubmission(locked, payment);
+        const repeated = this.checkSubmission(
+          locked,
+          payment.type,
+          idempotencyKey,
+        );
         if (repeated) return repeated;
         const saved = await tx.payment.create({
           data: {
             orderId: order.id,
             type: payment.type,
             expectedEgp: this.amountDue(locked, payment.type),
-            instapayReference: payment.instapayReference,
+            idempotencyKey,
             screenshotId,
             history: { create: { toStatus: 'pending' } },
           },
@@ -111,7 +116,7 @@ export class PaymentsService {
       return submitted;
     } catch (error) {
       isSaved = false;
-      throw isTaken(error) ? new ConflictException(REFERENCE_TAKEN) : error;
+      throw error;
     } finally {
       if (!isSaved) await this.deleteScreenshot(screenshotId);
     }
@@ -246,10 +251,10 @@ export class PaymentsService {
         await setStatus(tx, payment, 'pending', adminId, { historyNote: note });
       });
     } catch (error) {
-      // While it was rejected, another payment could use its reference.
+      // While it was rejected, the customer could send it again.
       throw isTaken(error)
         ? new ConflictException(
-            'Another payment now uses this InstaPay reference.',
+            'This payment was sent again, and the new one is confirmed.',
           )
         : error;
     }
@@ -385,16 +390,16 @@ export class PaymentsService {
    */
   private checkSubmission(
     order: PayableOrder,
-    { type, instapayReference }: SubmitPaymentDto,
+    type: PaymentType,
+    idempotencyKey: string,
   ): SubmittedPaymentDto | null {
-    const waiting = order.payments.find(({ status }) => status === 'pending');
-    if (waiting) {
-      if (
-        waiting.type === type &&
-        waiting.instapayReference === instapayReference
-      ) {
-        return toSubmitted(waiting);
-      }
+    const first = order.payments.find(
+      (payment) =>
+        payment.idempotencyKey === idempotencyKey &&
+        payment.status !== 'rejected',
+    );
+    if (first) return toSubmitted(first);
+    if (order.payments.some(({ status }) => status === 'pending')) {
       throw new ConflictException('Your last payment is still being checked.');
     }
     if (this.amounts(order).quoteExpired) {
@@ -404,24 +409,6 @@ export class PaymentsService {
     }
     this.amountDue(order, type);
     return null;
-  }
-
-  /** The database has the last word, but this saves an upload. */
-  private async refuseUsedReference(
-    orderId: number,
-    instapayReference: string,
-  ): Promise<void> {
-    const used = await this.prisma.payment.findFirst({
-      where: {
-        instapayReference,
-        status: { not: 'rejected' },
-        // The same payment may have been saved since the order was read. The
-        // check under the lock then answers with it.
-        NOT: { orderId, status: 'pending' },
-      },
-      select: { id: true },
-    });
-    if (used) throw new ConflictException(REFERENCE_TAKEN);
   }
 
   private async saveScreenshot(
@@ -504,7 +491,7 @@ function refuseUnlessPending(status: PaymentStatus): void {
   }
 }
 
-/** True if the database refused a reference that another payment holds. */
+/** True if the database refused a payment that is already there. */
 function isTaken(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
