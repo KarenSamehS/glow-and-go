@@ -162,6 +162,12 @@ export const confirmPrice = (id: number, prices: ConfirmPrice) =>
   sendToAdmin('POST', `/admin/orders/${id}/confirm-price`, prices);
 export const changeStatus = (id: number, status: OrderStatus) =>
   sendToAdmin('POST', `/admin/orders/${id}/status`, { status });
+/** Sends the order ahead. The customer pays everything when it arrives. */
+export const skipDeposit = (id: number) =>
+  sendToAdmin('POST', `/admin/orders/${id}/skip-deposit`);
+/** Undoes `skipDeposit`. */
+export const askForDeposit = (id: number) =>
+  sendToAdmin('POST', `/admin/orders/${id}/ask-deposit`);
 export const saveCartItems = (id: number, items: CartItem[]) =>
   sendToAdmin('PUT', `/admin/orders/${id}/cart-items`, { items });
 export const changeOrder = (

@@ -10,7 +10,7 @@ import { HistoryCard } from './HistoryCard.tsx';
 import { ItemsCard } from './ItemsCard.tsx';
 import { MessageCard } from './MessageCard.tsx';
 import { NextStep } from './NextStep.tsx';
-import { STATUS } from './order-words.ts';
+import { statusWords } from './order-words.ts';
 import { type AdminOrder, oneOrder } from './orders-api.ts';
 import { PaymentsCard } from './PaymentsCard.tsx';
 
@@ -37,14 +37,12 @@ export function OrderPage() {
 }
 
 function Order({ order }: { order: AdminOrder }) {
-  const { label, look } = STATUS[order.status];
+  const { label, look } = statusWords(order);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className={`${pageTitle} wrap-anywhere`}>{order.contactName}</h1>
-        <Pill look={order.quoteExpired ? 'over' : look}>
-          {order.quoteExpired ? 'Price expired' : label}
-        </Pill>
+        <Pill look={look}>{label}</Pill>
       </div>
       <p className="mt-1.5">
         Customer order {order.orderNumber}, sent {formatTime(order.createdAt)}

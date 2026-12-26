@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
-import type { OrderStatus } from '../../api/orders.ts';
+import { type OrderStatus, paysNoDeposit } from '../../api/orders.ts';
 import { formatEgp, formatTime } from '../../common/format.ts';
 import {
   card,
@@ -19,7 +19,13 @@ import { useChange } from '../queries.ts';
 import { ArrivalForm } from './ArrivalForm.tsx';
 import { CartItemsForm } from './CartItemsForm.tsx';
 import { needsCartItems } from './order-words.ts';
-import { type AdminOrder, changeOrder, changeStatus } from './orders-api.ts';
+import {
+  type AdminOrder,
+  askForDeposit,
+  changeOrder,
+  changeStatus,
+  skipDeposit,
+} from './orders-api.ts';
 import { PriceForm } from './PriceForm.tsx';
 import { RefundForm } from './RefundForm.tsx';
 
@@ -29,9 +35,14 @@ export function NextStep({ order }: { order: AdminOrder }) {
   const stopEditing = () => setEditing(null);
 
   // Once the customer sends money, the items and prices are settled.
+  const hasSentMoney = order.payments.some(
+    ({ status }) => status !== 'rejected',
+  );
   const canChangePrice =
     (order.status === 'requested' || order.status === 'quoted') &&
-    order.payments.every(({ status }) => status === 'rejected');
+    !hasSentMoney;
+  const canAskForDeposit =
+    order.status === 'deposit_paid' && paysNoDeposit(order) && !hasSentMoney;
 
   if (canChangePrice && (needsCartItems(order) || editing === 'cart')) {
     return (
@@ -85,7 +96,9 @@ export function NextStep({ order }: { order: AdminOrder }) {
             {changeCart}
           </div>
         )}
+        {canChangePrice && <SkipDeposit order={order} />}
       </Waiting>
+      {canAskForDeposit && <AskForDeposit order={order} />}
       {canChangePrice && <CancelOrder order={order} />}
     </>
   );
@@ -190,10 +203,18 @@ function Waiting({
     case 'out_for_delivery':
     case 'ready_for_pickup':
       return balance > 0 ? (
-        <Step title="Waiting for the rest of the money">
+        <Step
+          title={
+            Number(order.paidEgp) > 0
+              ? 'Waiting for the rest of the money'
+              : 'Waiting for the money'
+          }
+        >
           <p>
-            {order.contactName} pays the remaining {formatEgp(balance)} now.
-            Once you confirm the payment, you can mark it delivered.
+            {order.contactName} pays{' '}
+            {Number(order.paidEgp) > 0 && 'the remaining '}
+            {formatEgp(balance)} now. Once you confirm the payment, you can mark
+            it delivered.
           </p>
         </Step>
       ) : (
@@ -365,6 +386,38 @@ function BatchForm({
       </div>
       <Problem error={adding.error} />
     </form>
+  );
+}
+
+function SkipDeposit({ order }: { order: AdminOrder }) {
+  const skipping = useChange(() => skipDeposit(order.id));
+  return (
+    <div>
+      <ConfirmButton
+        label="No deposit for this customer"
+        question={`This customer order goes ahead now, without a deposit. ${order.contactName} pays all ${formatEgp(order.balanceEgp!)}, plus any delivery fee, when it arrives.`}
+        confirm="Yes, no deposit"
+        disabled={skipping.isPending}
+        onConfirm={() => skipping.mutate()}
+      />
+      <Problem error={skipping.error} />
+    </div>
+  );
+}
+
+function AskForDeposit({ order }: { order: AdminOrder }) {
+  const asking = useChange(() => askForDeposit(order.id));
+  return (
+    <div>
+      <ConfirmButton
+        label="Ask for the deposit after all"
+        question={`Ask ${order.contactName} for the deposit? If the time to pay it has passed, you confirm the price again first.`}
+        confirm="Yes, ask for it"
+        disabled={asking.isPending}
+        onConfirm={() => asking.mutate()}
+      />
+      <Problem error={asking.error} />
+    </div>
   );
 }
 

@@ -207,6 +207,7 @@ model Order {
   itemsTotalEgp  Decimal?  @map("items_total_egp") @db.Decimal(12, 2)
   /// The items, and the delivery fee once there is one.
   totalEgp       Decimal?  @map("total_egp") @db.Decimal(12, 2)
+  /// 0 if Karen lets this customer pay no deposit.
   depositEgp     Decimal?  @map("deposit_egp") @db.Decimal(12, 2)
   quotedAt       DateTime? @map("quoted_at") @db.Timestamptz(3)
   quoteExpiresAt DateTime? @map("quote_expires_at") @db.Timestamptz(3)

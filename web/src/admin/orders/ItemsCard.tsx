@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { paysNoDeposit } from '../../api/orders.ts';
 import { formatEgp } from '../../common/format.ts';
 import { toTyped } from '../../common/read-number.ts';
 import {
@@ -232,7 +233,12 @@ function Amounts({ order }: { order: AdminOrder }) {
             }
           />
           <AmountRow label="Total" amount={formatEgp(price.totalEgp)} />
-          <AmountRow label="Deposit" amount={formatEgp(price.depositEgp)} />
+          <AmountRow
+            label="Deposit"
+            amount={
+              paysNoDeposit(order) ? 'Not needed' : formatEgp(price.depositEgp)
+            }
+          />
         </>
       )}
       <AmountRow label="Paid" amount={formatEgp(order.paidEgp)} />

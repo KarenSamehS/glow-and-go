@@ -81,6 +81,14 @@ export interface TrackedOrder {
   paymentDue: PaymentDue | null;
 }
 
+/**
+ * True if this customer pays everything when the order arrives. The order then
+ * passes "deposit_paid" with a deposit of 0.
+ */
+export function paysNoDeposit(order: Pick<TrackedOrder, 'price'>): boolean {
+  return order.price !== null && Number(order.price.depositEgp) === 0;
+}
+
 /** Sending the same key again never makes a second order. */
 export function placeOrder(
   order: OrderRequest,

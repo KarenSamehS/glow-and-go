@@ -271,6 +271,23 @@ describe('The order page', () => {
     expect(card).toHaveTextContent('1,687 EGP');
   });
 
+  it('asks nothing now of a customer who pays no deposit', async () => {
+    fakeApi({
+      ...QUOTED,
+      status: 'deposit_paid',
+      timeline: [...QUOTED.timeline, { status: 'deposit_paid', at: AT }],
+      price: { ...QUOTED.price!, depositEgp: '0.00' },
+      paymentDue: null,
+    });
+    open();
+    await heading('Nothing to pay now');
+    expect(
+      screen.getByText(/You pay 2,410 EGP when your order reaches you/),
+    ).toBeVisible();
+    expect(screen.getByText('No deposit needed')).toBeVisible();
+    expect(screen.queryByText('Deposit paid')).not.toBeInTheDocument();
+  });
+
   it('shows money owed to the customer', async () => {
     fakeApi({
       ...ARRIVED,
@@ -342,6 +359,19 @@ describe('Paying', () => {
     expect(
       screen.getByRole('button', { name: "I've paid 1,757 EGP" }),
     ).toBeEnabled();
+  });
+
+  it('asks for the whole amount if there was no deposit', async () => {
+    fakeApi({
+      ...ON_ITS_WAY,
+      paidEgp: '0.00',
+      price: { ...ON_ITS_WAY.price!, depositEgp: '0.00' },
+      balanceEgp: '2480.00',
+      paymentDue: { ...ON_ITS_WAY.paymentDue!, amountEgp: '2480.00' },
+    });
+    open();
+    await heading('Pay for your order');
+    await screen.findByRole('button', { name: "I've paid 2,480 EGP" });
   });
 
   it('needs a reference and a small enough image', async () => {

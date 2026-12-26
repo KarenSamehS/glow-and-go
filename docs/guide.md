@@ -85,7 +85,7 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with the confirmed price of each, and any that were taken off.
 - **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
-- **A payment is due** when the price is confirmed (the deposit), and when the order is out for delivery or ready for pickup (the balance).
+- **A payment is due** when the price is confirmed (the deposit, unless [it is skipped](#managing-an-order)), and when the order is out for delivery or ready for pickup (the balance).
 
 One visitor can send 10 orders in 10 minutes and track 20 times a minute. After that the API answers `429`. These limits count each visitor's address, so the live site sets `TRUSTED_PROXIES` to the number of proxies in front of it. Too low and all customers share one limit; too high and a visitor can avoid it.
 
@@ -142,15 +142,15 @@ To try it without the dashboard, open <http://localhost:3000/api/docs>, choose `
 
 `GET /api/v1/admin/orders` lists orders, newest first, 20 to a page. These filters can be used together:
 
-| Filter        | Example              | Shows                                          |
-| ------------- | -------------------- | ---------------------------------------------- |
-| `status`      | `?status=requested`  | Orders with that status                        |
-| `batch`       | `?batch=3`           | Orders in the batch with that id               |
-| `phone`       | `?phone=01012345678` | Orders from that phone, however it was written |
-| `depositPaid` | `?depositPaid=true`  | Orders whose deposit is, or is not, confirmed  |
-| `search`      | `?search=mariam`     | Part of a name, an order number or a phone     |
-| `need`        | `?need=price`        | Orders that wait for the owner, see below      |
-| `page`        | `?page=2`            | The next 20                                    |
+| Filter        | Example              | Shows                                                   |
+| ------------- | -------------------- | ------------------------------------------------------- |
+| `status`      | `?status=requested`  | Orders with that status                                 |
+| `batch`       | `?batch=3`           | Orders in the batch with that id                        |
+| `phone`       | `?phone=01012345678` | Orders from that phone, however it was written          |
+| `depositPaid` | `?depositPaid=true`  | Orders whose deposit is confirmed or skipped, or is not |
+| `search`      | `?search=mariam`     | Part of a name, an order number or a phone              |
+| `need`        | `?need=price`        | Orders that wait for the owner, see below               |
+| `page`        | `?page=2`            | The next 20                                             |
 
 `need` is `price`, `payment_check`, `batch`, `shein_order` or `delivery`. `GET /api/v1/admin/orders/needs` counts each of them.
 
@@ -165,21 +165,24 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 1. **Enter the items,** only if the customer [sent a cart](#orders-sent-as-a-cart).
 2. **Confirm the price:** `POST /admin/orders/:id/confirm-price` with every item. The first time, each one needs SHEIN's prices (`originalPriceAed` and `discountedPriceAed`), because orders sent as single items come without them; after that, the saved ones stay unless new ones are sent. Heavy items also need a typed price for one piece; the others are calculated. The discount limit can be changed in the same request. The customer then has 24 hours to pay the deposit. `POST /admin/orders/:id/preview-price` takes the same request and answers with what it would come to, saving nothing. Items may still miss SHEIN's prices there; the totals are then null.
 3. **It joins a batch by itself** once its deposit is paid: the open batch with the nearest ordering day that has not passed. Without one it waits, and joins when the next batch is made (`POST /admin/batches`). `POST /admin/batches/:id/orders` moves orders to another open batch.
-4. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, description, size, color and quantity to buy for orders whose deposit is paid. It names the orders it leaves out because theirs is not.
+4. **Buy the items:** `GET /admin/batches/:id/shopping-list` gives every link, description, size, color and quantity to buy for orders whose deposit is paid or skipped. It names the orders it leaves out because theirs is not.
 5. **Set the delivery fee for Cairo:** `PATCH /admin/orders/:id` with `courierFeeEgp`, because it depends on the weight. Until then a Cairo customer can only choose pickup. Alexandria's fee comes from the settings.
 6. **Move it along:** `POST /admin/orders/:id/status`. The API refuses any move that is not in this list, says why, and records each one it makes.
 
-| Move                                                | What it needs                                            |
-| --------------------------------------------------- | -------------------------------------------------------- |
-| Requested to quoted                                 | Made by confirming the price                             |
-| Quoted back to requested                            | Made by changing a cart's items before any payment       |
-| Quoted to deposit paid                              | Made by confirming payments that reach the deposit       |
-| Deposit paid to ordered                             | The order is in a batch                                  |
-| Ordered to arrived                                  | Nothing more                                             |
-| Arrived to out for delivery, or to ready for pickup | The customer has chosen it                               |
-| Either one to delivered                             | The whole balance is confirmed                           |
-| Requested or quoted to cancelled                    | No confirmed payment, and none waiting                   |
-| Quoted, deposit paid or ordered to cancelled        | Every item is out of stock. Money paid is then owed back |
+| Move                                                | What it needs                                                         |
+| --------------------------------------------------- | --------------------------------------------------------------------- |
+| Requested to quoted                                 | Made by confirming the price                                          |
+| Quoted back to requested                            | Made by changing a cart's items before any payment                    |
+| Quoted to deposit paid                              | Made by confirming payments that reach the deposit, or by skipping it |
+| Deposit paid back to quoted                         | Made by undoing a confirmed deposit or a skipped one                  |
+| Deposit paid to ordered                             | The order is in a batch                                               |
+| Ordered to arrived                                  | Nothing more                                                          |
+| Arrived to out for delivery, or to ready for pickup | The customer has chosen it                                            |
+| Either one to delivered                             | The whole balance is confirmed                                        |
+| Requested or quoted to cancelled                    | No confirmed payment, and none waiting                                |
+| Quoted, deposit paid or ordered to cancelled        | Every item is out of stock. Money paid is then owed back              |
+
+**No deposit for one customer:** `POST /admin/orders/:id/skip-deposit`, once the price is confirmed and before it expires or any payment is sent. The order goes ahead at once and joins the next batch, and the customer pays everything when it arrives. It is saved as `deposit_paid` with a deposit of 0, so every later step is the same as for other orders; the pages show it as "No deposit". It counts for that order only, not for the customer's next one. `POST /admin/orders/:id/ask-deposit` undoes it until the order is placed with SHEIN, as long as no money was sent. The time to pay is not extended, so the price may have expired by then.
 
 **An item is out of stock, wrong or damaged:** `POST /admin/orders/:id/items/:itemId/remove`. The total is worked out again. A deposit that was already paid stays the same, so the difference comes off the balance.
 
@@ -227,7 +230,7 @@ For the owner only. Customers never see any of it.
 - **The rate** is what 1 AED cost, one for the whole batch. It is separate from the exchange rate that customers are priced at.
 - **The paid price in EGP** is worked out for each item and rounded to piasters. The total paid is those amounts added up, so the column always matches the profit.
 - **Not final:** `isFinal` stays false while a paid price or the rate is missing, and `missing` says which. The app cannot know whether another weight charge is coming, so that does not hold it back.
-- **Only items whose deposit is paid** can have a paid price. An order cannot leave its batch while its items have one.
+- **Only items whose deposit is paid or skipped** can have a paid price. An order cannot leave its batch while its items have one.
 - **Out-of-stock and refunded pieces** do not count as sales. What was paid for them still counts as a cost, so if SHEIN gives the money back, lower the paid price.
 - **Delivery fees** are left out.
 

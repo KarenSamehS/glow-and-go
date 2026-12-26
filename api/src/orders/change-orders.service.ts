@@ -26,6 +26,7 @@ import { markDepositPaid } from './mark-deposit-paid';
 import { getOrderAmounts } from './order-amounts';
 import { isQuoteExpired } from './payment-due';
 import { priceItems } from './price-items';
+import { askForDeposit, skipDeposit } from './skip-deposit';
 import { whyCannotMove } from './status-moves';
 
 const HOUR = 60 * 60 * 1000;
@@ -245,6 +246,22 @@ export class ChangeOrdersService {
       itemsTotalEgp: moneyOrNull(priced.totals?.itemsTotalEgp ?? null),
       depositEgp: moneyOrNull(priced.totals?.depositEgp ?? null),
     };
+  }
+
+  /** For a customer who pays everything when the order arrives. */
+  async skipDeposit(id: number, adminId: number): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await skipDeposit(tx, await lockOrder(tx, id), adminId);
+    });
+  }
+
+  /** Undoes skipDeposit. */
+  async askForDeposit(id: number, adminId: number): Promise<void> {
+    const { depositPercent } = await this.settings.getPricing();
+    await this.prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, id);
+      await askForDeposit(tx, order, adminId, depositPercent, this.pricing);
+    });
   }
 
   async changeStatus(

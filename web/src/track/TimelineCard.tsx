@@ -1,4 +1,8 @@
-import type { OrderStatus, TrackedOrder } from '../api/orders.ts';
+import {
+  type OrderStatus,
+  paysNoDeposit,
+  type TrackedOrder,
+} from '../api/orders.ts';
 import { formatTime } from '../common/format.ts';
 import { card, cardTitle } from '../layout/styles.ts';
 
@@ -43,7 +47,9 @@ export function TimelineCard({ order }: { order: TrackedOrder }) {
             label={
               status === 'out_for_delivery' && order.deliveryMethod === null
                 ? 'Delivery or pickup'
-                : LABELS[status]
+                : status === 'deposit_paid' && paysNoDeposit(order)
+                  ? 'No deposit needed'
+                  : LABELS[status]
             }
             state={index < now ? 'done' : index === now ? 'now' : 'later'}
             // A step can happen twice, such as a price confirmed again.

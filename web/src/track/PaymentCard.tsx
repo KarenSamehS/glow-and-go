@@ -72,7 +72,11 @@ export function PaymentCard({
     <section className={`${card} border-blush bg-blush`}>
       <div>
         <h2 className={cardTitle}>
-          {isDeposit ? 'Pay your deposit' : 'Pay the rest'}
+          {isDeposit
+            ? 'Pay your deposit'
+            : Number(order.paidEgp) > 0
+              ? 'Pay the rest'
+              : 'Pay for your order'}
         </h2>
         <p className="mt-2 text-[34px] leading-tight font-bold">
           {formatEgp(due.amountEgp)}

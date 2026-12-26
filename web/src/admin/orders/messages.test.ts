@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newOrder, pricedOrder } from '../test-dashboard.tsx';
 import { orderMessage, whatsappLink } from './messages.ts';
+import type { AdminOrder, OrderPayment } from './orders-api.ts';
 
 const FACTS = {
   trackUrl: 'https://glow.example/track',
@@ -8,6 +9,18 @@ const FACTS = {
   batchDate: null,
 };
 const PRICE = pricedOrder().price!;
+const REJECTED: OrderPayment = {
+  id: 5,
+  type: 'deposit',
+  status: 'rejected',
+  expectedEgp: '693.00',
+  confirmedEgp: null,
+  instapayReference: 'TEST1234',
+  rejectNote: 'The transfer did not arrive.',
+  submittedAt: '2027-01-05T12:00:00.000Z',
+  reviewedBy: 'owner@example.com',
+  reviewedAt: '2027-01-05T13:00:00.000Z',
+};
 
 describe('The WhatsApp message', () => {
   it('tells the price, the deposit and until when, in Egypt’s time', () => {
@@ -36,19 +49,7 @@ describe('The WhatsApp message', () => {
   });
 
   it('says why a payment was rejected', () => {
-    const rejected = {
-      id: 5,
-      type: 'deposit' as const,
-      status: 'rejected' as const,
-      expectedEgp: '693.00',
-      confirmedEgp: null,
-      instapayReference: 'TEST1234',
-      rejectNote: 'The transfer did not arrive.',
-      submittedAt: '2027-01-05T12:00:00.000Z',
-      reviewedBy: 'owner@example.com',
-      reviewedAt: '2027-01-05T13:00:00.000Z',
-    };
-    const text = orderMessage(pricedOrder({ payments: [rejected] }), FACTS);
+    const text = orderMessage(pricedOrder({ payments: [REJECTED] }), FACTS);
     expect(text).toContain('The transfer did not arrive.');
     expect(text).toContain('693 EGP');
   });
@@ -98,6 +99,39 @@ describe('The WhatsApp message', () => {
     expect(
       orderMessage(order, { ...FACTS, batchDate: '2027-01-10' }),
     ).toContain('Sun 10 Jan');
+  });
+
+  describe('to a customer who pays no deposit', () => {
+    const skipped = (change: Partial<AdminOrder> = {}) =>
+      pricedOrder({
+        status: 'deposit_paid',
+        price: { ...PRICE, depositEgp: '0.00' },
+        ...change,
+      });
+
+    it('gives the price, and says when to pay it', () => {
+      const text = orderMessage(skipped(), {
+        ...FACTS,
+        batchDate: '2027-01-10',
+      });
+      expect(text).toContain('no deposit');
+      expect(text).toContain('2,310 EGP');
+      expect(text).toContain('Sun 10 Jan');
+      expect(text).not.toContain('received');
+    });
+
+    it('asks for the whole amount, and forgets a rejected deposit', () => {
+      const text = orderMessage(
+        skipped({
+          status: 'out_for_delivery',
+          balanceEgp: '2380.00',
+          payments: [REJECTED],
+        }),
+        FACTS,
+      );
+      expect(text).toContain('The amount to pay is 2,380 EGP');
+      expect(text).not.toContain('did not arrive');
+    });
   });
 
   it('opens a chat with the customer, with the text written', () => {

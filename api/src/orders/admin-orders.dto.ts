@@ -62,7 +62,10 @@ export class ListOrdersDto {
   @IsEgyptianMobile()
   phone?: string;
 
-  /** True for orders whose deposit is confirmed, false for the others. */
+  /**
+   * True for orders whose deposit is confirmed or was skipped, false for the
+   * others.
+   */
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     value === 'true' ? true : value === 'false' ? false : value,
