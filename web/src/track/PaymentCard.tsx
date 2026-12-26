@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../api/client.ts';
 import {
@@ -32,20 +33,23 @@ export function PaymentCard({
 }) {
   const queryClient = useQueryClient();
   const { queryKey } = trackedOrder(login);
+  // One key for each screenshot that is chosen. If the connection drops, the
+  // same payment can be sent again, but a new one is never taken for it.
+  const [idempotencyKey, setIdempotencyKey] = useState(newKey);
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<PaymentValues>({
-    defaultValues: { reference: '', screenshot: null },
+    defaultValues: { screenshot: null },
   });
   const sending = useMutation({
-    mutationFn: ({ reference, screenshot }: PaymentValues) =>
-      sendPayment(login, {
-        type: due.type,
-        instapayReference: reference.trim(),
-        screenshot: screenshot![0],
-      }),
+    mutationFn: ({ screenshot }: PaymentValues) =>
+      sendPayment(
+        login,
+        { type: due.type, screenshot: screenshot![0] },
+        idempotencyKey,
+      ),
     onSuccess: () => {
       // Shown at once, so nobody pays twice if asking again fails.
       queryClient.setQueryData<TrackedOrder>(
@@ -92,7 +96,7 @@ export function PaymentCard({
       {order.rejectedPayment && (
         <div>
           <RejectedNote payment={order.rejectedPayment} />
-          <p>If you did send it, you can use the same reference again.</p>
+          <p>If you did send it, you can send the same screenshot again.</p>
         </div>
       )}
       <InstapayAddress address={due.instapayAddress} />
@@ -107,19 +111,14 @@ export function PaymentCard({
       >
         <p>2. Come back and tell us you paid</p>
         <Field
-          label="InstaPay reference"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          error={errors.reference?.message}
-          {...register('reference', { validate: paymentRules.reference })}
-        />
-        <Field
           label="Payment screenshot"
           type="file"
           accept={SCREENSHOT_TYPES.join(',')}
           error={errors.screenshot?.message}
-          {...register('screenshot', { validate: paymentRules.screenshot })}
+          {...register('screenshot', {
+            validate: paymentRules.screenshot,
+            onChange: () => setIdempotencyKey(newKey()),
+          })}
         />
         <div role="alert" className="font-semibold text-error empty:hidden">
           {sending.error && sendingProblem(sending.error)}
@@ -153,19 +152,21 @@ export function PaymentCard({
   );
 }
 
+const newKey = () => crypto.randomUUID();
+
 function isConflict(error: Error): boolean {
   return error instanceof ApiError && error.status === 409;
 }
 
 function sendingProblem(error: Error): string {
-  // Every other conflict replaces this form once the order is asked for again.
+  // Asking for the order again usually replaces this form.
   if (isConflict(error)) {
-    return 'This reference was already used. Check it in your InstaPay app.';
+    return 'Your order has changed since you opened this page. Check what it says now before you send this again.';
   }
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
-        return 'Your payment was not accepted. Check the reference, and that the screenshot is a JPEG, PNG or WebP image.';
+        return 'Your payment was not accepted. Check that the screenshot is a JPEG, PNG or WebP image.';
       case 413:
         return 'The screenshot is too large. Choose an image of 5 MB or less.';
       case 429:

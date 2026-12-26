@@ -94,6 +94,24 @@ describe('Database rules (e2e)', () => {
     });
   });
 
+  describe('Payments sent twice', () => {
+    it('refuses a second one on the order until the first is rejected', async () => {
+      const order = await createOrder();
+      const idempotencyKey = randomUUID();
+      const first = await createPayment(order.id, {
+        idempotencyKey,
+        status: 'confirmed',
+      });
+      const again = () => createPayment(order.id, { idempotencyKey });
+      await expect(again()).rejects.toMatchObject({ code: 'P2002' });
+      await prisma.payment.update({
+        where: { id: first.id },
+        data: { status: 'rejected' },
+      });
+      await expect(again()).resolves.toBeDefined();
+    });
+  });
+
   describe('Pending payments', () => {
     it('allows only one at a time on an order', async () => {
       const order = await createOrder();

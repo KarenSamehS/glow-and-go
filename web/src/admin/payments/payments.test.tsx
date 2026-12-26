@@ -14,7 +14,7 @@ const waiting: AdminPayment = {
   status: 'pending',
   expectedEgp: '693.00',
   confirmedEgp: null,
-  instapayReference: 'TEST1234',
+  instapayReference: null,
   rejectNote: null,
   submittedAt: '2027-01-05T12:00:00.000Z',
   reviewedBy: null,
@@ -56,7 +56,8 @@ describe('Checking payments', () => {
       'src',
       IMAGE.url,
     );
-    expect(payment.getByText('TEST1234')).toBeVisible();
+    expect(payment.queryByText(/Reference/)).toBeNull();
+    expect(screen.getByText(/already counted the same transfer/)).toBeVisible();
     const amount = payment.getByLabelText('Amount you received, in EGP');
     expect(amount).toHaveValue('693');
     await userEvent.clear(amount);
@@ -69,6 +70,11 @@ describe('Checking payments', () => {
       request: 'POST /admin/payments/5/confirm',
       body: { confirmedEgp: '600.5' },
     });
+  });
+
+  it('shows the reference of a payment from when customers typed it', async () => {
+    open({ [LIST]: list({ ...waiting, instapayReference: 'TEST1234' }) });
+    expect(await screen.findByText('TEST1234')).toBeVisible();
   });
 
   it('rejects only with a note, which the customer sees', async () => {

@@ -83,7 +83,7 @@ To try it, open <http://localhost:3000/api/docs>, choose `POST /api/v1/orders`, 
 - **Phones** must be Egyptian mobile numbers. `010…` and `+2010…` count as the same number.
 - **Links** must be https links on `shein.com` or its subdomains. A link from the SHEIN app's Share button (`onelink.shein.com/…?shc=…`) was checked and is accepted. A shared cart and a shared product have the same kind of link, so the app cannot tell them apart. To change the list, edit `api/src/orders/is-shein-link.ts`.
 - **Tracking** needs the order number and the phone. It gives the same answer whichever one is wrong, and never shows the name, address, exchange rate or suggested price. It lists the items with the confirmed price of each, and any that were taken off.
-- **To pay**, the customer sends the InstaPay reference and a screenshot to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
+- **To pay**, the customer sends a screenshot of the InstaPay transfer to `POST /api/v1/orders/:number/payments`. See [Payments](#payments).
 - **Delivery or pickup** is chosen after the order arrives in Egypt, with `POST /api/v1/orders/:number/delivery`. The order form only asks for the city. The fee is shown then and paid with the balance. The choice can be changed until the order goes out.
 - **A payment is due** when the price is confirmed (the deposit, unless [it is skipped](#managing-an-order)), and when the order is out for delivery or ready for pickup (the balance).
 
@@ -189,7 +189,7 @@ These steps are for the owner, so they need the [admin login](#admin-login).
 **Deleting an order:** `DELETE /admin/orders/:id`, whatever its status. It removes the order for good, with its items, payments, screenshots, refunds, history and unsent emails. If a payment is waiting or confirmed, the API refuses unless `evenIfPaid=true` is sent, so a payment that has just arrived cannot disappear unseen. The dashboard sends it only after warning about that money. Two things follow:
 
 - The profit of the batch it was in changes, because its items no longer count.
-- The InstaPay references of its payments are forgotten, so the app would accept the same transfer again.
+- Its payments and screenshots are gone, so nothing shows that those transfers were already used.
 
 It is meant for trial orders and mistakes. To close a real order, cancel it, which keeps the record.
 
@@ -236,7 +236,7 @@ For the owner only. Customers never see any of it.
 
 ## Payments
 
-Customers pay in the InstaPay app, then send the transaction reference and a screenshot. The owner compares it with InstaPay and confirms or rejects it. `PaymentsService` in `api/src/payments/` holds every rule.
+Customers pay in the InstaPay app, then send a screenshot. They type no reference number. The owner compares the screenshot with InstaPay and confirms or rejects it. `PaymentsService` in `api/src/payments/` holds every rule.
 
 | To do this                                    | Endpoint                             |
 | --------------------------------------------- | ------------------------------------ |
@@ -247,8 +247,9 @@ Customers pay in the InstaPay app, then send the transaction reference and a scr
 | Undo a mistaken confirm or reject             | `POST /admin/payments/:id/reopen`    |
 | Record money sent back                        | `POST /admin/orders/:id/refunds`     |
 
-- **One transfer counts once.** A reference can be used again only if its payment was rejected. The database enforces this too.
-- **One payment waits at a time.** Sending the same payment twice saves it once.
+- **Sending twice counts once.** Each payment needs an `Idempotency-Key` header, a random UUID that the page makes for each screenshot that is chosen and sends again if it repeats the request. A rejected payment can be sent again with the same key. The database enforces this too.
+- **One transfer used for two payments is not noticed.** The owner has to check in InstaPay that a transfer was not already counted. Until 26 December 2026 customers typed the InstaPay reference, and the app compared them. Those payments keep their reference, and the dashboard still shows it.
+- **One payment waits at a time** on each order.
 - **Part of a deposit** can be confirmed. The order then asks for the rest.
 - **Limits:** a payment is never confirmed above the balance, and a refund never goes above the money owed to the customer.
 - **Screenshots** must be JPEG, PNG or WebP images of 5 MB or less, checked by content.

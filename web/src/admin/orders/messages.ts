@@ -17,7 +17,7 @@ export function orderMessage(order: AdminOrder, facts: MessageFacts): string {
 }
 
 function body(order: AdminOrder, name: string, facts: MessageFacts): string {
-  const howToPay = `Pay by InstaPay, then add the reference and a screenshot here: ${facts.trackUrl}`;
+  const howToPay = `Pay by InstaPay, then add a screenshot here: ${facts.trackUrl}`;
   if (order.paymentInReview) {
     return `We got the payment you sent for your ${name}, and we're checking it now.`;
   }

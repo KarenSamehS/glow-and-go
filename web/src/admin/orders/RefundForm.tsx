@@ -3,7 +3,6 @@ import { formatEgp } from '../../common/format.ts';
 import { readNumber, toTyped } from '../../common/read-number.ts';
 import { Field } from '../../layout/Field.tsx';
 import { card, cardTitle, mainButton } from '../../layout/styles.ts';
-import { paymentRules } from '../../track/payment-form.ts';
 import { Problem } from '../parts/Problem.tsx';
 import { useChange } from '../queries.ts';
 import { type AdminOrder, recordRefund } from './orders-api.ts';
@@ -73,7 +72,7 @@ export function RefundForm({
             spellCheck={false}
             error={errors.reference?.message}
             {...register('reference', {
-              validate: paymentRules.reference,
+              validate: checkReference,
             })}
           />
         </div>
@@ -97,5 +96,14 @@ export function RefundForm({
         <Problem error={saving.error} />
       </form>
     </section>
+  );
+}
+
+/** This repeats the API's rule, so a mistake shows next to its field. */
+function checkReference(typed: string): true | string {
+  const reference = typed.replace(/[\s\p{Cf}]/gu, '');
+  return (
+    /^[A-Za-z0-9٠-٩-]{4,50}$/.test(reference) ||
+    'Type the reference from your InstaPay app, with letters and numbers only'
   );
 }

@@ -36,13 +36,6 @@ export class SubmitPaymentDto {
   @ApiProperty({ enum: PaymentType, enumName: 'PaymentType' })
   @IsEnum(PaymentType)
   type: PaymentType;
-
-  /**
-   * The transaction reference InstaPay shows after the transfer.
-   * @example 'TEST12345678'
-   */
-  @IsInstapayReference()
-  instapayReference: string;
 }
 
 /** The same, with the file, for Swagger. */
@@ -129,7 +122,10 @@ export class CreateRefundDto {
   @IsShortText({ max: 500 })
   reason: string;
 
-  /** The transaction reference of the transfer to the customer. */
+  /**
+   * The transaction reference of the transfer to the customer.
+   * @example 'TEST12345678'
+   */
   @IsInstapayReference()
   instapayReference: string;
 
