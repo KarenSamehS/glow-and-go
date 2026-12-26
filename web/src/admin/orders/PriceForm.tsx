@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatEgp } from '../../common/format.ts';
 import { toTyped } from '../../common/read-number.ts';
@@ -16,17 +15,16 @@ import { ItemName } from './ItemName.tsx';
 import { itemDetails } from './order-words.ts';
 import {
   type AdminOrder,
+  type ConfirmPrice,
   confirmPrice,
   type OrderItem,
   previewPrice,
 } from './orders-api.ts';
-import { newPriceDraft, type PriceDraft, toPrices } from './price-draft.ts';
+import { newPriceDraft, type PriceDraft } from './price-draft.ts';
 import { priceRules, type SheinPrice } from './shein-price.ts';
+import { usePricePreview } from './use-price-preview.ts';
 
-/**
- * Sets the price of every item. The API works out every suggestion and total,
- * with the same code that confirms them, so this form does no sums.
- */
+/** Sets the price of every item. */
 export function PriceForm({
   order,
   onDone,
@@ -38,51 +36,17 @@ export function PriceForm({
   onCancel?: () => void;
 }) {
   const [draft, setDraft] = useState(() => newPriceDraft(order));
-  const [suggestions, setSuggestions] = useState(
-    () =>
-      new Map(
-        order.items.map(({ id, suggestedUnitPriceEgp }) => [
-          id,
-          toTyped(suggestedUnitPriceEgp ?? ''),
-        ]),
-      ),
-  );
-  const typed = toPrices(order, draft, suggestions);
-  const prices = typed?.prices ?? null;
-  const preview = useQuery({
-    queryKey: ['admin', 'price-preview', order.id, prices],
-    queryFn: () => previewPrice(order.id, prices!),
-    enabled: prices !== null,
-    placeholderData: keepPreviousData,
-    staleTime: 5_000,
-  });
-  // The total on the screen must be for what is typed now.
-  const isCurrent =
-    prices !== null && preview.data !== undefined && !preview.isPlaceholderData;
-  const canConfirm = isCurrent && typed!.isComplete;
-
-  // Another discount limit or SHEIN price brings other suggestions. A price
-  // that was not typed follows them.
-  if (isCurrent) {
-    const isNew = preview.data.items.some(
-      ({ id, suggestedUnitPriceEgp }) =>
-        suggestions.get(id) !== toTyped(suggestedUnitPriceEgp ?? ''),
-    );
-    if (isNew) {
-      setSuggestions(
-        new Map(
-          preview.data.items.map(({ id, suggestedUnitPriceEgp }) => [
-            id,
-            toTyped(suggestedUnitPriceEgp ?? ''),
-          ]),
-        ),
-      );
-    }
-  }
+  const { prices, suggestions, isCurrent, isComplete, totals, ...preview } =
+    usePricePreview({
+      name: order.id,
+      order,
+      draft,
+      ask: (prices) => previewPrice(order.id, prices),
+    });
+  const canConfirm = totals !== null;
 
   const saving = useChange(
-    (confirmed: NonNullable<typeof prices>) =>
-      confirmPrice(order.id, confirmed),
+    (confirmed: ConfirmPrice) => confirmPrice(order.id, confirmed),
     onDone,
   );
   const change = (id: number, part: Partial<PriceDraft['items'][number]>) =>
@@ -91,8 +55,8 @@ export function PriceForm({
       items: { ...before.items, [id]: { ...before.items[id], ...part } },
     }));
 
-  const total = (amount: string | null | undefined) =>
-    canConfirm && amount ? formatEgp(amount) : '–';
+  const total = (amount: string | undefined) =>
+    amount === undefined ? '–' : formatEgp(amount);
 
   return (
     <section aria-label="Next step" className={`${card} border-blush bg-blush`}>
@@ -103,8 +67,8 @@ export function PriceForm({
         )}
         <p>
           The suggested price is SHEIN's price at{' '}
-          {preview.data?.aedToEgp ?? order.aedToEgp} EGP for 1 AED. Type your
-          own for bags, shoes and anything heavy.
+          {preview.aedToEgp ?? order.aedToEgp} EGP for 1 AED. Type your own for
+          bags, shoes and anything heavy.
         </p>
       </div>
       <form
@@ -112,7 +76,7 @@ export function PriceForm({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canConfirm && !saving.isPending) saving.mutate(prices);
+          if (canConfirm && prices && !saving.isPending) saving.mutate(prices);
         }}
       >
         {order.items.map((item, index) =>
@@ -141,12 +105,12 @@ export function PriceForm({
         <dl aria-busy={!isCurrent}>
           <AmountRow
             label="Total"
-            amount={total(preview.data?.itemsTotalEgp)}
+            amount={total(totals?.itemsTotalEgp)}
             isTotal
           />
-          <AmountRow label="Deposit" amount={total(preview.data?.depositEgp)} />
+          <AmountRow label="Deposit" amount={total(totals?.depositEgp)} />
         </dl>
-        {!typed?.isComplete && (
+        {!isComplete && (
           <p className="font-semibold">Fill in every price to see the total.</p>
         )}
         <Problem error={saving.error ?? preview.error} />

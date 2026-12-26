@@ -10,9 +10,19 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiConflictResponse, ApiNotFoundResponse } from '@nestjs/swagger';
+import {
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
 import { AdminOnly } from '../auth/admin-only';
 import type { AdminRequest } from '../auth/jwt.strategy';
+import {
+  AddedPricePreviewDto,
+  AddOrderDto,
+  PreviewAddedPriceDto,
+} from './add-order.dto';
+import { AddOrdersService } from './add-orders.service';
 import {
   AdminOrderDto,
   AdminOrderListDto,
@@ -31,6 +41,7 @@ import {
   SaveCartItemsDto,
 } from './change-order.dto';
 import { ChangeOrdersService } from './change-orders.service';
+import { ApiIdempotencyKey, IdempotencyKey } from './idempotency-key';
 
 const NOT_FOUND = { description: 'There is no order with this id.' };
 
@@ -39,6 +50,7 @@ const NOT_FOUND = { description: 'There is no order with this id.' };
 export class AdminOrdersController {
   constructor(
     private readonly orders: AdminOrdersService,
+    private readonly adding: AddOrdersService,
     private readonly changes: ChangeOrdersService,
   ) {}
 
@@ -52,6 +64,35 @@ export class AdminOrdersController {
   @Get('needs')
   countNeeds(): Promise<OrderNeedsDto> {
     return this.orders.countNeeds();
+  }
+
+  /**
+   * Adds an order for a customer who ordered by message, with its price and
+   * any deposit they already paid.
+   */
+  @Post()
+  @ApiIdempotencyKey('order')
+  @ApiUnprocessableEntityResponse({
+    description: 'This key was already used for a different order.',
+  })
+  @ApiConflictResponse({ description: 'The deposit is above the total.' })
+  async add(
+    @Body() body: AddOrderDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Req() request: AdminRequest,
+  ): Promise<AdminOrderDto> {
+    return this.orders.get(
+      await this.adding.add(body, idempotencyKey, request.user.id),
+    );
+  }
+
+  /** Works out the price of an order before it is added. It saves nothing. */
+  @Post('preview-price')
+  @HttpCode(200)
+  previewAddedPrice(
+    @Body() body: PreviewAddedPriceDto,
+  ): Promise<AddedPricePreviewDto> {
+    return this.adding.previewPrice(body);
   }
 
   /** Opens one order, with its items and history. */

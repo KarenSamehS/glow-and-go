@@ -4,6 +4,16 @@ import type { PricingService } from '../pricing/pricing.service';
 import type { ConfirmItemPriceDto, ConfirmPriceDto } from './change-order.dto';
 import type { LockedOrder } from './lock-order';
 
+/** An item of a saved order, or of one that is still being added. */
+type ItemToPrice = Pick<
+  LockedOrder['items'][number],
+  | 'id'
+  | 'quantity'
+  | 'removedQuantity'
+  | 'originalPriceAed'
+  | 'discountedPriceAed'
+>;
+
 /**
  * Works out what Karen's prices for an order come to, for the preview and for
  * confirming alike. It saves nothing.
@@ -12,7 +22,7 @@ import type { LockedOrder } from './lock-order';
  * unless every piece of that item was taken off.
  */
 export function priceItems(
-  order: Pick<LockedOrder, 'items' | 'discountLimitPercent'>,
+  order: { items: ItemToPrice[]; discountLimitPercent: Decimal },
   body: ConfirmPriceDto,
   aedToEgp: Decimal,
   depositPercent: Decimal,
@@ -85,9 +95,9 @@ export function priceItems(
 
 /** Pairs each item with its price. Every item must have exactly one. */
 function matchItems(
-  items: LockedOrder['items'],
+  items: ItemToPrice[],
   prices: ConfirmItemPriceDto[],
-): [LockedOrder['items'][number], ConfirmItemPriceDto][] {
+): [ItemToPrice, ConfirmItemPriceDto][] {
   const byId = new Map(prices.map((price) => [price.id, price]));
   if (prices.length !== items.length) {
     throw new BadRequestException('Send every item of the order, once.');

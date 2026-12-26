@@ -1,8 +1,8 @@
 import { readNumber, toTyped } from '../../common/read-number.ts';
-import type { AdminOrder, ConfirmPrice } from './orders-api.ts';
+import type { AdminOrder, ConfirmPrice, OrderItem } from './orders-api.ts';
 import { readSheinPrice, type SheinPrice } from './shein-price.ts';
 
-const MAX_PRICE_EGP = 999999;
+export const MAX_PRICE_EGP = 999999;
 
 /** The prices of an order as they are typed. */
 export interface PriceDraft {
@@ -55,7 +55,12 @@ export function newPriceDraft(order: AdminOrder): PriceDraft {
  * API can then already suggest prices for the rest, but not confirm them.
  */
 export function toPrices(
-  order: AdminOrder,
+  order: {
+    items: Pick<
+      OrderItem,
+      'id' | 'quantity' | 'removedQuantity' | 'suggestedUnitPriceEgp'
+    >[];
+  },
   draft: PriceDraft,
   /** The suggested price of each item, as someone would type it. */
   suggestions: Map<number, string>,

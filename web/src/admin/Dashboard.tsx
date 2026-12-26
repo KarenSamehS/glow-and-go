@@ -5,6 +5,7 @@ import { BatchesPage } from './batches/BatchesPage.tsx';
 import { BatchPage } from './batches/BatchPage.tsx';
 import { DashboardLayout } from './DashboardLayout.tsx';
 import { LoginPage } from './LoginPage.tsx';
+import { AddOrderPage } from './orders/AddOrderPage.tsx';
 import { OrderPage } from './orders/OrderPage.tsx';
 import { OrdersPage } from './orders/OrdersPage.tsx';
 import { NoSuchPage } from './parts/NoSuchPage.tsx';
@@ -21,6 +22,7 @@ export default function Dashboard() {
     <Routes>
       <Route element={<DashboardLayout />}>
         <Route index element={<OrdersPage />} />
+        <Route path="orders/new" element={<AddOrderPage />} />
         <Route path="orders/:id" element={<OrderPage />} />
         <Route path="payments" element={<PaymentsPage />} />
         <Route path="batches" element={<BatchesPage />} />

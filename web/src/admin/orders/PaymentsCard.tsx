@@ -70,17 +70,22 @@ function PaymentRow({
         <span className="block text-quiet">
           {formatTime(payment.submittedAt)}
         </span>
+        {!payment.hasScreenshot && (
+          <span className="block">Recorded in the dashboard</span>
+        )}
         {payment.rejectNote}
       </p>
       <div className="flex flex-wrap gap-x-5">
-        <button
-          type="button"
-          aria-expanded={showsImage}
-          className={textButton}
-          onClick={() => setShowsImage(!showsImage)}
-        >
-          {showsImage ? 'Hide the screenshot' : 'See the screenshot'}
-        </button>
+        {payment.hasScreenshot && (
+          <button
+            type="button"
+            aria-expanded={showsImage}
+            className={textButton}
+            onClick={() => setShowsImage(!showsImage)}
+          >
+            {showsImage ? 'Hide the screenshot' : 'See the screenshot'}
+          </button>
+        )}
         {canUndo && (
           <ConfirmButton
             label={

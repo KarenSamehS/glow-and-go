@@ -1,13 +1,8 @@
-import { createHash } from 'node:crypto';
-import {
-  ConflictException,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { AlertsService } from '../alerts/alerts.service';
 import { formatMoney, moneyOrNull } from '../common/money';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
-import { type Order, Prisma } from '../generated/prisma/client';
+import type { Order } from '../generated/prisma/client';
 import { PricingService } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -18,11 +13,9 @@ import { confirmedPrice } from './confirmed-price';
 import { findCustomerOrder } from './find-customer-order';
 import { getOrderAmounts } from './order-amounts';
 import { lockOrder } from './lock-order';
-import { newOrderNumber } from './order-number';
 import { getPaymentDue } from './payment-due';
+import { saveOrderOnce } from './save-order-once';
 import type { TrackedOrderDto, TrackOrderDto } from './track-order.dto';
-
-const ORDER_NUMBER_ATTEMPTS = 5;
 
 type DeliveryFields = Pick<
   Order,
@@ -41,71 +34,51 @@ export class OrdersService {
 
   /**
    * Saves a request. Nobody has a price yet: Karen looks up SHEIN's prices and
-   * confirms what the customer pays.
-   *
-   * A repeat with the same key saves nothing and returns the first order, even
-   * if both arrive at the same moment: the database accepts each key once.
+   * confirms what the customer pays. Sending it again returns the first order.
    */
   async create(
     order: CreateOrderDto,
     idempotencyKey: string,
   ): Promise<CreatedOrderDto> {
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify(order))
-      .digest('hex');
     const [rate, { discountLimitPercent }] = await Promise.all([
       this.exchangeRates.getCurrent(),
       this.settings.getPricing(),
     ]);
-    const data = {
+    const { orderNumber } = await saveOrderOnce(
+      this.prisma,
       idempotencyKey,
-      requestHash,
-      contactName: order.contactName,
-      contactPhone: order.contactPhone,
-      city: order.city,
-      cartUrl: order.cartUrl,
-      exchangeRateId: rate.id,
-      discountLimitPercent,
-      items: {
-        create: order.items?.map((item) => ({
-          source: 'shein_link' as const,
-          sheinUrl: item.sheinUrl,
-          size: item.size,
-          color: item.color,
-          quantity: item.quantity,
-        })),
-      },
-      statusHistory: { create: { toStatus: 'requested' as const } },
-    };
-
-    for (let attempt = 1; ; attempt++) {
-      try {
-        // One create, so the order, its items, history and alert are saved
-        // together or not at all.
-        const orderNumber = newOrderNumber();
-        await this.prisma.order.create({
+      order,
+      // One create, so the order, its items, history and alert are saved
+      // together or not at all.
+      (fields) =>
+        this.prisma.order.create({
           data: {
-            ...data,
-            orderNumber,
+            ...fields,
+            contactName: order.contactName,
+            contactPhone: order.contactPhone,
+            city: order.city,
+            cartUrl: order.cartUrl,
+            exchangeRateId: rate.id,
+            discountLimitPercent,
+            items: {
+              create: order.items?.map((item) => ({
+                source: 'shein_link' as const,
+                sheinUrl: item.sheinUrl,
+                size: item.size,
+                color: item.color,
+                quantity: item.quantity,
+              })),
+            },
+            statusHistory: { create: { toStatus: 'requested' } },
             emailAlerts: {
-              create: this.newOrderAlert(orderNumber, order),
+              create: this.newOrderAlert(fields.orderNumber, order),
             },
           },
-          select: { id: true },
-        });
-        void this.alerts.wake();
-        return { orderNumber };
-      } catch (error) {
-        // P2002 means a unique field is taken: the key or the order number.
-        const isTaken =
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002';
-        if (!isTaken) throw error;
-        const first = await this.findRepeated(idempotencyKey, requestHash);
-        if (first) return first;
-        if (attempt === ORDER_NUMBER_ATTEMPTS) throw error;
-      }
-    }
+          select: { id: true, orderNumber: true },
+        }),
+    );
+    void this.alerts.wake();
+    return { orderNumber };
   }
 
   private newOrderAlert(orderNumber: string, { items }: CreateOrderDto) {
@@ -125,25 +98,6 @@ export class OrdersService {
       `New customer order ${orderNumber}`,
       lines.join('\n'),
     );
-  }
-
-  /** The order already saved with this key, or null if there is none. */
-  private async findRepeated(
-    idempotencyKey: string,
-    requestHash: string,
-  ): Promise<CreatedOrderDto | null> {
-    const first = await this.prisma.order.findUnique({
-      where: { idempotencyKey },
-      select: { orderNumber: true, requestHash: true },
-    });
-    if (!first) return null;
-    // Returning the first order here would hide that the new one was not saved.
-    if (first.requestHash !== requestHash) {
-      throw new UnprocessableEntityException(
-        'This Idempotency-Key was already used for a different order.',
-      );
-    }
-    return { orderNumber: first.orderNumber };
   }
 
   /**

@@ -49,7 +49,9 @@ export class AdminPaymentsController {
 
   /** Gives a link to the screenshot that works for a few minutes. */
   @Get('payments/:id/screenshot')
-  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiNotFoundResponse({
+    description: 'There is no payment with this id, or it has no screenshot.',
+  })
   screenshot(@Param() { id }: PaymentIdDto): Promise<ScreenshotDto> {
     return this.payments.screenshot(id);
   }

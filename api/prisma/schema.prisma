@@ -284,7 +284,8 @@ model Payment {
   /// The UUID the customer's page sends with a payment, and again if it repeats
   /// it. Empty on payments from before 26 December 2026.
   idempotencyKey    String?       @map("idempotency_key") @db.Uuid
-  screenshotId      String        @map("screenshot_id")
+  /// Empty for a payment that was recorded in the dashboard.
+  screenshotId      String?       @map("screenshot_id")
   rejectNote        String?       @map("reject_note")
   submittedAt       DateTime      @default(now()) @map("submitted_at") @db.Timestamptz(3)
   reviewedById      Int?          @map("reviewed_by")
