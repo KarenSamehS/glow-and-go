@@ -4,6 +4,7 @@ import { mainButton, page, pageTitle } from '../layout/styles.ts';
 import { BatchesPage } from './batches/BatchesPage.tsx';
 import { BatchPage } from './batches/BatchPage.tsx';
 import { DashboardLayout } from './DashboardLayout.tsx';
+import { HelpPage } from './help/HelpPage.tsx';
 import { LoginPage } from './LoginPage.tsx';
 import { AddOrderPage } from './orders/AddOrderPage.tsx';
 import { OrderPage } from './orders/OrderPage.tsx';
@@ -28,6 +29,7 @@ export default function Dashboard() {
         <Route path="batches" element={<BatchesPage />} />
         <Route path="batches/:id" element={<BatchPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="help" element={<HelpPage />} />
         <Route path="*" element={<NoSuchPage />} />
       </Route>
     </Routes>

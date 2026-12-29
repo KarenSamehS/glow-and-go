@@ -25,6 +25,8 @@ COPY --from=api /api/node_modules/ node_modules/
 COPY --from=api /api/prisma/ prisma/
 COPY --from=api /api/dist/ dist/
 COPY --from=web /web/dist/ web/
+# The help assistant answers from the guide. The API looks for it at ../docs.
+COPY docs/guide.md /docs/guide.md
 # Nothing in the app needs to change its own files.
 USER node
 # Brings the database up to date, then starts the server. See api/src/live.ts.

@@ -12,6 +12,7 @@ const PAGES = [
   { to: '/admin/payments', label: 'Payments', need: 'payment_check' },
   { to: '/admin/batches', label: 'Orders', need: 'batch' },
   { to: '/admin/settings', label: 'Settings', need: null },
+  { to: '/admin/help', label: 'Help', need: null },
 ] as const;
 
 const link =

@@ -50,6 +50,7 @@ flowchart LR
   worker -->|"claims due emails"| db
   rules --> images["Cloudinary<br/>payment screenshots"]
   worker --> email["Resend<br/>emails to the owner"]
+  api -->|"help questions"| ai["Gemini<br/>embeddings and answers"]
 ```
 
 One NestJS app serves both the API and the built site. In the code and the database, a SHEIN order is a **batch**, and a customer's order is an **order**.
@@ -63,6 +64,8 @@ One NestJS app serves both the API and the built site. In the code and the datab
 **One payment, counted once.** Payments use the same kind of key, one for each screenshot. A partial unique index in PostgreSQL refuses a second payment with that key on the same order, unless the first was rejected. The code checks first to give a clear answer, but the database has the last word. → [`schema.prisma`](api/prisma/schema.prisma)
 
 **Emails that cannot get lost.** An alert is saved in the same transaction as the order it is about, then sent in the background, with up to six tries over about nine hours. Two servers never send the same one: each claims an alert in the database first. → [`alerts.service.ts`](api/src/alerts/alerts.service.ts)
+
+**A help assistant that cites the guide.** The owner can ask how the app works in the dashboard. The API cuts [`docs/guide.md`](docs/guide.md) into sections, embeds each one once with Gemini and saves it in PostgreSQL. It then finds the sections closest to the question and has the model answer from those alone, naming each one it used. If no section is close enough, the model is not asked at all. A section is embedded again only when its text changes. It is off without a `GEMINI_API_KEY`. → [`help.service.ts`](api/src/help/help.service.ts), [`help.e2e-spec.ts`](api/test/help.e2e-spec.ts)
 
 **Money.** Amounts are exact decimals in the code and text in JSON, never floating-point numbers. Each order keeps the exchange rate it was priced at. → [`pricing.service.ts`](api/src/pricing/pricing.service.ts)
 

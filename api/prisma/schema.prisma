@@ -389,3 +389,19 @@ model Setting {
 
   @@map("settings")
 }
+
+/// A section of docs/guide.md, with the embedding the help assistant searches
+/// by. Only the API writes these, from the guide; they hold nothing private.
+model HelpSection {
+  id        Int      @id @default(autoincrement())
+  /// Where it is in the guide, such as "Payments › Refunds".
+  heading   String
+  content   String
+  /// From the heading, the content and the embedding model, so a section that
+  /// changed, or a new model, is embedded again.
+  key       String   @unique
+  embedding Float[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("help_sections")
+}

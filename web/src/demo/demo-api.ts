@@ -27,6 +27,12 @@ export function demoApi(path: string, init: RequestInit): unknown {
   const preview = /^\/admin\/orders\/(\d+)\/preview-price$/.exec(resource);
   if (preview) return previewPrice(preview[1], init.body);
   if (resource === '/admin/orders/preview-price') throw noNewPrices();
+  if (resource === '/admin/help/ask') {
+    throw new ApiError(
+      409,
+      'The demo cannot ask the AI. In the real dashboard, the help assistant answers from the guide.',
+    );
+  }
   if ((init.method ?? 'GET') !== 'GET') {
     throw new ApiError(409, 'This is a demo, so nothing is saved.');
   }

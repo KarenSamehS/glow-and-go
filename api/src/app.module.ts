@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { BatchesModule } from './batches/batches.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
 import { HealthController } from './health/health.controller';
+import { HelpModule } from './help/help.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -23,6 +24,7 @@ import { siteFiles } from './site-files';
     OrdersModule,
     BatchesModule,
     PaymentsModule,
+    HelpModule,
   ],
   controllers: [HealthController],
 })

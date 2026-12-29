@@ -8,6 +8,8 @@ import request from 'supertest';
 import { EmailSender } from '../src/alerts/email-sender';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
+import { GuideFile } from '../src/help/guide-file';
+import { HelpAi } from '../src/help/help-ai';
 import type { PrismaClient } from '../src/generated/prisma/client';
 
 export const JWT_SECRET = 'a-secret-that-only-the-tests-use';
@@ -16,13 +18,23 @@ export const ADMIN = {
   password: 'a-long-test-password',
 };
 
-/** Starts the API against one database. It never sends real emails. */
+/**
+ * Starts the API against one database. It never sends real emails, and never
+ * calls a real AI service: the help assistant is off unless a stand-in is given.
+ */
 export async function startTestApp(
   databaseUrl: string,
   {
     screenshotFolder = join(tmpdir(), 'glow-and-go-test-screenshots'),
     emailSender = null,
-  }: { screenshotFolder?: string; emailSender?: EmailSender | null } = {},
+    helpAi = null,
+    guide = new GuideFile(),
+  }: {
+    screenshotFolder?: string;
+    emailSender?: EmailSender | null;
+    helpAi?: HelpAi | null;
+    guide?: GuideFile;
+  } = {},
 ): Promise<NestExpressApplication<Server>> {
   process.env.DATABASE_URL = databaseUrl;
   process.env.JWT_SECRET = JWT_SECRET;
@@ -32,6 +44,10 @@ export async function startTestApp(
   })
     .overrideProvider(EmailSender)
     .useValue(emailSender)
+    .overrideProvider(HelpAi)
+    .useValue(helpAi)
+    .overrideProvider(GuideFile)
+    .useValue(guide)
     .compile();
   const app = module.createNestApplication<NestExpressApplication<Server>>();
   configureApp(app);

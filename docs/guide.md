@@ -289,6 +289,20 @@ The owner gets an email when an order is placed, when a payment waits to be chec
 
 Why not Redis with a queue library: it would be one more service to run and pay for, and an order could be saved while its alert was lost between the two. A few emails a day do not need it.
 
+## The help assistant
+
+The **Help** page in the dashboard answers questions about how the app works, in English or Arabic. It answers from this guide only, and shows which sections it used, so the owner can check them. It is off until `GEMINI_API_KEY` is set (see `api/.env.example`). A free key comes from [Google AI Studio](https://aistudio.google.com/apikey).
+
+- **How it finds an answer:** the guide is cut at its `##` and `###` headings. Each section is turned into an embedding (a list of numbers that stands for its meaning) and saved in the `help_sections` table. A question gets an embedding too, and the four sections closest to it go to the model with the question.
+- **When nothing matches**, it says so and does not ask the model, so it cannot make up an answer.
+- **When the guide changes**, only the sections that changed are embedded again, at the next question. Sections that were taken out are deleted.
+- **What it sends to Google:** the guide's sections and the owner's questions. No orders, customers or payments.
+- **Limits:** 20 questions in 10 minutes per visitor. Google's free tier also has a daily limit; when it is reached, the page says to try again later.
+
+The closeness needed to count as a match is 0.58, measured with real questions on 29 December 2026: questions the guide answers scored 0.60 to 0.70 with their best section, and unrelated ones no more than 0.555. If answers use unrelated sections, raise `MIN_SCORE` in `api/src/help/help.service.ts`; if good sections are missed, lower it.
+
+Why not pgvector: the guide has a few dozen sections, so comparing a question with every one takes well under a millisecond in TypeScript. A plain array column needs no database extension, so it works on any PostgreSQL.
+
 ## The database
 
 `docker compose up` creates the tables and adds the starting data by itself. The starting data is:
@@ -341,16 +355,17 @@ So a migration must also work with the version before it, which is still running
 5. In **Variables**, add the values below, then press **Deploy**.
 6. In **Settings**, **Networking**, generate a domain for port 8080.
 
-| Value             | What to put                                        |
-| ----------------- | -------------------------------------------------- |
-| `DATABASE_URL`    | Neon's connection string                           |
-| `CLOUDINARY_URL`  | `cloudinary://key:secret@cloud-name`               |
-| `RESEND_API_KEY`  | Resend's key                                       |
-| `ALERT_EMAIL_TO`  | The address you signed up to Resend with           |
-| `ADMIN_EMAIL`     | The email you will log in to the dashboard with    |
-| `ADMIN_PASSWORD`  | A new password for it, with at least 12 characters |
-| `JWT_SECRET`      | A long random text, with at least 32 characters    |
-| `TRUSTED_PROXIES` | `2`. See [below](#request-limits-behind-railway)   |
+| Value             | What to put                                              |
+| ----------------- | -------------------------------------------------------- |
+| `DATABASE_URL`    | Neon's connection string                                 |
+| `CLOUDINARY_URL`  | `cloudinary://key:secret@cloud-name`                     |
+| `RESEND_API_KEY`  | Resend's key                                             |
+| `GEMINI_API_KEY`  | Optional: a Google AI Studio key, for the help assistant |
+| `ALERT_EMAIL_TO`  | The address you signed up to Resend with                 |
+| `ADMIN_EMAIL`     | The email you will log in to the dashboard with          |
+| `ADMIN_PASSWORD`  | A new password for it, with at least 12 characters       |
+| `JWT_SECRET`      | A long random text, with at least 32 characters          |
+| `TRUSTED_PROXIES` | `2`. See [below](#request-limits-behind-railway)         |
 
 `ADMIN_PASSWORD` is only used to create the account, so changing it later does nothing.
 
